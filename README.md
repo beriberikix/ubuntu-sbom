@@ -24,6 +24,11 @@ It needs no configuration. It works out:
   caches, virtual filesystems and nested container storage are left out.
 - **What's inside every installed snap.** Each snap is listed as a package, and
   the debs, libraries and language packages inside it are attributed to it.
+  Debs staged into a snap are matched to their Ubuntu source package (from
+  their changelogs and the packaging notes in their libraries), which is how
+  Ubuntu security data is organised. Where a snap ships an older build of a
+  library than its manifest says, the report notes it, and the library is
+  checked at the version actually shipped.
   On Ubuntu Core, the root filesystem is attributed to the boot base snap
   instead of being counted twice.
 - **Which Ubuntu release each package came from.** Debs inside a `core22`

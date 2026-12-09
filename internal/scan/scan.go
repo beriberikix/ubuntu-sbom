@@ -274,9 +274,10 @@ func runSystem(ctx context.Context, t *target.Target, opts Options) (*Result, er
 		return res, nil
 	}
 	type sub struct {
-		snap platform.Snap
-		sbom *sbom.SBOM
-		err  error
+		snap       platform.Snap
+		sbom       *sbom.SBOM
+		mismatches []VersionMismatch
+		err        error
 	}
 	results := make([]sub, len(h.Snaps))
 	sem := make(chan struct{}, 2) // each scan is already parallel internally
@@ -293,11 +294,17 @@ func runSystem(ctx context.Context, t *target.Target, opts Options) (*Result, er
 			defer func() { <-sem }()
 			slog.Info("scanning snap", "snap", sn.Name, "revision", sn.Revision)
 			results[i].sbom, results[i].err = scanDir(ctx, sn.Dir, noise, source.Alias{Name: sn.Name, Version: sn.Version}, installedSnapConfig())
+			if results[i].err == nil {
+				results[i].mismatches = foldSourcePackages(results[i].sbom, sn.Dir)
+			}
 		}()
 	}
 	wg.Wait()
 
 	for _, r := range results {
+		if n := mismatchNote(r.snap.Name, r.mismatches); n != "" {
+			res.Notes = append(res.Notes, n)
+		}
 		snapPkg := newSnapPackage(r.snap)
 		res.add(snapPkg, platform.BaseRelease(r.snap.EffectiveBase()))
 		res.Snaps[snapPkg.ID()] = r.snap
@@ -334,7 +341,11 @@ func runSnapArtifact(ctx context.Context, t *target.Target) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
+	mismatches := foldSourcePackages(s, t.Path)
 	res := &Result{SBOM: emptyLike(s), Subject: t.Subject, Release: map[artifact.ID]string{}, Snaps: map[artifact.ID]platform.Snap{}}
+	if n := mismatchNote(t.Subject.Name, mismatches); n != "" {
+		res.Notes = append(res.Notes, n)
+	}
 	y, _ := platform.ReadSnapYAML(t.Path)
 	sn := platform.Snap{Name: y.Name, Version: y.Version, Revision: t.Subject.Revision, SnapID: t.Subject.SnapID, Type: y.Type, Base: y.Base, Grade: y.Grade, Confinement: y.Confinement, License: y.License, Summary: y.Summary, Archs: y.Architectures}
 	rel := platform.BaseRelease(sn.EffectiveBase())

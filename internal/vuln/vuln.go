@@ -185,9 +185,20 @@ func Match(ctx context.Context, res *scan.Result, opts Options) (*Result, error)
 		return d
 	}
 	// Each package is matched against the release it came from.
-	perPackage := func(out *grypePkg.Package, _ packageurl.PackageURL, p syftPkg.Package) {
+	perPackage := func(out *grypePkg.Package, purl packageurl.PackageURL, p syftPkg.Package) {
 		if d := distroOf(res.Release[p.ID()]); d != nil {
 			out.Distro = d
+		}
+		// Grype reads a deb's source package from dpkg metadata only. Debs
+		// staged in snaps carry it in the purl instead (see
+		// scan.foldSourcePackages); Ubuntu security data is by source.
+		if p.Type == syftPkg.DebPkg && len(out.Upstreams) == 0 {
+			for _, q := range purl.Qualifiers {
+				if q.Key == syftPkg.PURLQualifierUpstream && q.Value != "" {
+					name, ver, _ := strings.Cut(q.Value, "@")
+					out.Upstreams = []grypePkg.UpstreamPackage{{Name: name, Version: ver}}
+				}
+			}
 		}
 	}
 

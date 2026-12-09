@@ -112,6 +112,19 @@ before the SBOMs are written. In the SBOMs, each package license keeps its
 original text and gains the SPDX expression. Public domain dedications
 become `LicenseRef-public-domain`.
 
+### Debs inside snaps
+
+A snap's build manifest lists the debs staged into it by binary package
+name and version only. ubuntu-sbom adds each one's source package as the
+purl's `upstream` qualifier (`upstream=alsa-lib`, or
+`upstream=alsa-lib@1.2.15.3-1ubuntu1.1` when the library was built from a
+different version than the deb lists), as syft does for installed debs. The
+evidence is the deb's changelog, or the ELF packaging note
+([systemd package-notes](https://systemd.io/ELF_PACKAGE_METADATA/)) in its
+libraries. Notes that are attributed this way are folded into the deb, and
+their files become supporting evidence locations on it; notes that cannot be
+attributed with confidence remain separate packages.
+
 ### `packages[]`
 
 `id`, `name`, `version`, `type`, `purl`, `licenses`, `snap` (containing snap),

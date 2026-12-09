@@ -1,0 +1,148 @@
+/*! Vanilla Framework 4.62.4 (https://vanillaframework.io), LGPL-3.0; Ubuntu font, Ubuntu Font Licence 1.0. See licenses/. Source: internal/web/style */
+
+// ubuntu-sbom web UI, built on Vanilla Framework (https://vanillaframework.io).
+// Only the patterns the page uses are included. Build with ./build.sh.
+
+// Fonts are bundled in ui/fonts rather than loaded from assets.ubuntu.com:
+// the page must work offline (Ubuntu Core devices) and its CSP is self-only.
+$assets-path: 'fonts/';
+
+@import 'vanilla-framework/scss/vanilla';
+
+@include vf-base;
+
+@include vf-p-buttons;
+@include vf-p-card;
+@include vf-p-form-tick-elements;
+@include vf-p-forms;
+@include vf-p-grid;
+@include vf-p-headings;
+@include vf-p-icons-common;
+@include vf-p-icon-close;
+@include vf-p-icon-search;
+@include vf-p-links;
+@include vf-p-lists;
+@include vf-p-navigation;
+@include vf-p-notification;
+@include vf-p-search-box;
+@include vf-p-status-label;
+@include vf-p-strip;
+@include vf-p-tabs;
+
+@include vf-u-align;
+@include vf-u-hide;
+@include vf-u-margin-collapse;
+@include vf-u-off-screen;
+@include vf-u-text-muted;
+@include vf-u-truncate;
+@include vf-u-text-figures;
+
+// ---- ubuntu-sbom additions, using Vanilla's settings ------------------------
+
+// Vulnerability severity. Vanilla's status labels have four meanings
+// (positive, caution, negative, information); a severity scale needs six
+// steps, so the colours below extend them along Vanilla's palette.
+.p-status-label--critical {
+  @extend .p-status-label--negative;
+}
+
+.p-status-label--high {
+  @extend .p-status-label--caution;
+}
+
+.p-status-label--medium {
+  @extend .p-status-label;
+  background-color: $color-mid-dark;
+  color: $color-x-light;
+}
+
+.p-status-label--low {
+  @extend .p-status-label;
+  background-color: $color-mid-light;
+  color: $color-dark;
+}
+
+.p-status-label--negligible,
+.p-status-label--unknown {
+  @extend .p-status-label;
+  background-color: transparent;
+  box-shadow: inset 0 0 0 1px $color-mid-light;
+  color: inherit;
+}
+
+.sbom-severities > [class^='p-status-label'] {
+  margin-right: $sph--small;
+}
+
+.sbom-kev {
+  color: $color-negative;
+  font-weight: $font-weight-bold;
+}
+
+// Summary numbers in cards
+.sbom-stat {
+  @extend %vf-heading-2;
+  margin-bottom: 0;
+}
+
+// Wide data tables: let long package URLs wrap, keep numbers aligned
+.sbom-purl {
+  font-family: unquote($font-monospace);
+  font-size: map-get($font-sizes, small) * 1rem;
+  overflow-wrap: anywhere;
+}
+
+// Vanilla tables use fixed, equal columns; data tables need columns sized
+// to their content (long package names next to short revisions).
+.sbom-table {
+  table-layout: auto;
+
+  td,
+  th {
+    vertical-align: top;
+  }
+}
+
+// Toolbar above tables: search, selects and checkboxes on one line
+.sbom-filters {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 $sph--large;
+
+  .p-search-box {
+    flex: 1 1 18rem;
+    max-width: 28rem;
+  }
+
+  select {
+    width: auto;
+  }
+
+  .sbom-count {
+    margin-left: auto;
+  }
+}
+
+.sbom-header-actions {
+  align-items: center;
+  display: flex;
+  gap: $sph--large;
+  justify-content: flex-end;
+
+  select {
+    margin-bottom: 0;
+    width: auto;
+  }
+
+  .p-button,
+  [class^='p-button--'] {
+    margin-bottom: 0;
+  }
+}
+
+// Vanilla's layout classes (.row, flex toolbars) set display, which would
+// otherwise override the hidden attribute the script uses.
+[hidden] {
+  display: none !important;
+}

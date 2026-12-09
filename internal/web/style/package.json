@@ -1,0 +1,13 @@
+{
+  "name": "ubuntu-sbom-style",
+  "private": true,
+  "description": "Builds internal/web/ui/style.css from Vanilla Framework. Run ./build.sh; the output is committed, so Go and snap builds do not need Node.",
+  "license": "Apache-2.0",
+  "scripts": {
+    "build": "sass --no-source-map --style=compressed --quiet-deps --silence-deprecation=import,global-builtin,color-functions --load-path=node_modules main.scss ../ui/style.css"
+  },
+  "devDependencies": {
+    "sass": "1.109.0",
+    "vanilla-framework": "4.62.4"
+  }
+}

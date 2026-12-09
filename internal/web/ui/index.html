@@ -6,79 +6,174 @@
 <title>ubuntu-sbom</title>
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
-<header>
-  <div class="brand">ubuntu-sbom</div>
-  <div class="subject" id="subject">Loading…</div>
-  <div class="actions">
-    <select id="history" aria-label="Report history"></select>
-    <button id="rescan" hidden>Scan now</button>
+<body class="is-paper">
+<header id="navigation" class="p-navigation is-dark">
+  <div class="p-navigation__row">
+    <div class="p-navigation__banner">
+      <div class="p-navigation__tagged-logo">
+        <a class="p-navigation__link" href="./">
+          <span class="p-navigation__logo-title">ubuntu-sbom</span>
+        </a>
+      </div>
+    </div>
   </div>
 </header>
-<div id="banner" class="banner" hidden></div>
-<main id="main" hidden>
-  <section class="cards" id="cards"></section>
-  <nav class="tabs" role="tablist">
-    <button role="tab" data-tab="overview" aria-selected="true">Overview</button>
-    <button role="tab" data-tab="vulns">Vulnerabilities</button>
-    <button role="tab" data-tab="packages">Packages</button>
-    <button role="tab" data-tab="licenses">Licenses</button>
-    <button role="tab" data-tab="files">Downloads</button>
-  </nav>
 
-  <section data-panel="overview">
-    <div class="grid2">
-      <div><h2>System</h2><dl id="facts"></dl></div>
-      <div><h2>Notes</h2><ul id="notes" class="notes"></ul></div>
+<section class="p-strip is-shallow u-no-padding--bottom">
+  <div class="row">
+    <div class="col-8 col-medium-4">
+      <h1 class="p-heading--4 u-no-margin--bottom" id="subject">Loading…</h1>
+      <p class="u-text--muted" id="scanned"></p>
     </div>
-    <div id="snaps-wrap">
-      <h2>Snaps</h2>
-      <table><thead><tr><th>Snap</th><th>Version</th><th>Rev</th><th>Type</th><th>Base</th><th>Channel</th><th class="num">Packages</th><th>Vulnerabilities</th></tr></thead><tbody id="snaps"></tbody></table>
+    <div class="col-4 col-medium-2 sbom-header-actions">
+      <label class="u-off-screen" for="history">Report</label>
+      <select id="history" hidden></select>
+      <button class="p-button--positive" id="rescan" hidden>Scan now</button>
     </div>
-  </section>
+  </div>
+  <div class="row" id="banner" hidden>
+    <div class="col-12">
+      <div class="p-notification--information" id="banner-box">
+        <div class="p-notification__content">
+          <p class="p-notification__message" id="banner-msg"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
 
-  <section data-panel="vulns" hidden>
-    <div class="filters">
-      <input id="v-q" type="search" placeholder="Search ID, package, snap…">
-      <select id="v-sev"><option value="">All severities</option><option>critical</option><option>high</option><option>medium</option><option>low</option><option>negligible</option><option>unknown</option></select>
-      <label><input id="v-fixed" type="checkbox"> Fix available</label>
-      <label><input id="v-kev" type="checkbox"> Known exploited</label>
-      <label id="v-oldk-wrap" hidden><input id="v-oldk" type="checkbox" checked> Hide kernels that are not running</label>
-      <span class="count" id="v-count"></span>
-    </div>
-    <table><thead><tr><th>Severity</th><th>ID</th><th>Package</th><th>Version</th><th>Snap</th><th>Fix</th><th class="num">EPSS</th></tr></thead><tbody id="vulns"></tbody></table>
-    <p class="more">One row per vulnerability and source package: a kernel CVE affects every package built from the kernel source, and is fixed once.</p>
-  </section>
+<main class="p-strip is-shallow" id="main" hidden>
+  <div class="row" id="cards"></div>
 
-  <section data-panel="packages" hidden>
-    <div class="filters">
-      <input id="p-q" type="search" placeholder="Search name, version, purl…">
-      <select id="p-type"><option value="">All types</option></select>
-      <select id="p-snap"><option value="">Anywhere</option><option value="-">Host only</option></select>
-      <span class="count" id="p-count"></span>
+  <div class="row">
+    <div class="col-12 p-tabs">
+      <div class="p-tabs__list" role="tablist" aria-label="Report sections">
+        <div class="p-tabs__item"><button class="p-tabs__link" role="tab" id="tab-overview" aria-controls="overview" aria-selected="true">Overview</button></div>
+        <div class="p-tabs__item"><button class="p-tabs__link" role="tab" id="tab-vulns" aria-controls="vulns-panel" aria-selected="false" tabindex="-1">Vulnerabilities</button></div>
+        <div class="p-tabs__item"><button class="p-tabs__link" role="tab" id="tab-packages" aria-controls="packages-panel" aria-selected="false" tabindex="-1">Packages</button></div>
+        <div class="p-tabs__item"><button class="p-tabs__link" role="tab" id="tab-licenses" aria-controls="licenses-panel" aria-selected="false" tabindex="-1">Licenses</button></div>
+        <div class="p-tabs__item"><button class="p-tabs__link" role="tab" id="tab-files" aria-controls="files-panel" aria-selected="false" tabindex="-1">Downloads</button></div>
+      </div>
     </div>
-    <table><thead><tr><th>Name</th><th>Version</th><th>Type</th><th>Snap</th><th>Licenses</th><th>purl</th></tr></thead><tbody id="packages"></tbody></table>
-  </section>
+  </div>
 
-  <section data-panel="licenses" hidden>
-    <p id="l-policy"></p>
-    <div class="cards" id="l-cats"></div>
-    <div class="filters">
-      <input id="l-q" type="search" placeholder="Search license, alias, package…">
-      <select id="l-cat"><option value="">All categories</option><option>permissive</option><option>weak-copyleft</option><option>copyleft</option><option>network-copyleft</option><option>public-domain</option><option>unknown</option></select>
-      <label><input id="l-unrec" type="checkbox"> Include unrecognised names</label>
-      <span class="count" id="l-count"></span>
+  <div role="tabpanel" id="overview" aria-labelledby="tab-overview">
+    <div class="row">
+      <div class="col-6 col-medium-6">
+        <h2 class="p-heading--5">System</h2>
+        <table class="sbom-table" aria-label="System facts"><tbody id="facts"></tbody></table>
+      </div>
+      <div class="col-6 col-medium-6">
+        <h2 class="p-heading--5">Notes</h2>
+        <ul class="p-list" id="notes"></ul>
+      </div>
     </div>
-    <table><thead><tr><th>License</th><th>Category</th><th class="num">Packages</th><th>Also written as</th><th>Examples</th></tr></thead><tbody id="licenses"></tbody></table>
-    <p class="more">Licenses are shown as SPDX identifiers. Debian and upstream spellings (Expat, GPL-2+, BSD3…) are grouped under the identifier they stand for; the original text is kept in the SBOM. Unrecognised names are usually labels a package's copyright file defines for itself.</p>
-  </section>
+    <div class="row" id="snaps-wrap">
+      <div class="col-12">
+        <h2 class="p-heading--5">Snaps</h2>
+        <table class="sbom-table">
+          <thead><tr><th>Snap</th><th>Version</th><th class="u-align--right">Rev</th><th>Type</th><th>Base</th><th>Channel</th><th class="u-align--right">Packages</th><th>Vulnerabilities</th></tr></thead>
+          <tbody id="snaps"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
 
-  <section data-panel="files" hidden>
-    <p>These files are the report bundle. Feed the SBOMs to any SPDX or CycloneDX tool; <code>report.json</code> is the summary used for estate-wide reporting.</p>
-    <ul id="files" class="files"></ul>
-  </section>
+  <div role="tabpanel" id="vulns-panel" aria-labelledby="tab-vulns" hidden>
+    <div class="row">
+      <div class="col-12 sbom-filters">
+        <form class="p-search-box" role="search" data-filter>
+          <label class="u-off-screen" for="v-q">Search vulnerabilities</label>
+          <input class="p-search-box__input" id="v-q" type="search" placeholder="Search ID, package, snap" autocomplete="off">
+          <button type="reset" class="p-search-box__reset"><i class="p-icon--close">Clear</i></button>
+          <button type="submit" class="p-search-box__button"><i class="p-icon--search">Search</i></button>
+        </form>
+        <label class="u-off-screen" for="v-sev">Severity</label>
+        <select id="v-sev"><option value="">All severities</option><option>critical</option><option>high</option><option>medium</option><option>low</option><option>negligible</option><option>unknown</option></select>
+        <label class="p-checkbox--inline"><input class="p-checkbox__input" type="checkbox" id="v-fixed"><span class="p-checkbox__label">Fix available</span></label>
+        <label class="p-checkbox--inline"><input class="p-checkbox__input" type="checkbox" id="v-kev"><span class="p-checkbox__label">Known exploited</span></label>
+        <label class="p-checkbox--inline" id="v-oldk-wrap" hidden><input class="p-checkbox__input" type="checkbox" id="v-oldk" checked><span class="p-checkbox__label">Hide kernels that are not running</span></label>
+        <p class="sbom-count u-text--muted" id="v-count"></p>
+      </div>
+      <div class="col-12">
+        <table class="sbom-table">
+          <thead><tr><th>Severity</th><th>ID</th><th>Package</th><th>Version</th><th>Snap</th><th>Fix</th><th class="u-align--right">EPSS</th></tr></thead>
+          <tbody id="vulns"></tbody>
+        </table>
+        <p class="p-text--small u-text--muted">One row per vulnerability and source package: a kernel CVE affects every package built from the kernel source, and is fixed once.</p>
+      </div>
+    </div>
+  </div>
+
+  <div role="tabpanel" id="packages-panel" aria-labelledby="tab-packages" hidden>
+    <div class="row">
+      <div class="col-12 sbom-filters">
+        <form class="p-search-box" role="search" data-filter>
+          <label class="u-off-screen" for="p-q">Search packages</label>
+          <input class="p-search-box__input" id="p-q" type="search" placeholder="Search name, version, purl" autocomplete="off">
+          <button type="reset" class="p-search-box__reset"><i class="p-icon--close">Clear</i></button>
+          <button type="submit" class="p-search-box__button"><i class="p-icon--search">Search</i></button>
+        </form>
+        <label class="u-off-screen" for="p-type">Package type</label>
+        <select id="p-type"><option value="">All types</option></select>
+        <label class="u-off-screen" for="p-snap">Snap</label>
+        <select id="p-snap"><option value="">Anywhere</option></select>
+        <p class="sbom-count u-text--muted" id="p-count"></p>
+      </div>
+      <div class="col-12">
+        <table class="sbom-table">
+          <thead><tr><th>Name</th><th>Version</th><th>Type</th><th>Snap</th><th>Licenses</th><th>Package URL</th></tr></thead>
+          <tbody id="packages"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div role="tabpanel" id="licenses-panel" aria-labelledby="tab-licenses" hidden>
+    <div class="row">
+      <div class="col-12"><p id="l-policy"></p></div>
+    </div>
+    <div class="row" id="l-cats"></div>
+    <div class="row">
+      <div class="col-12 sbom-filters">
+        <form class="p-search-box" role="search" data-filter>
+          <label class="u-off-screen" for="l-q">Search licenses</label>
+          <input class="p-search-box__input" id="l-q" type="search" placeholder="Search license, alias, package" autocomplete="off">
+          <button type="reset" class="p-search-box__reset"><i class="p-icon--close">Clear</i></button>
+          <button type="submit" class="p-search-box__button"><i class="p-icon--search">Search</i></button>
+        </form>
+        <label class="u-off-screen" for="l-cat">Category</label>
+        <select id="l-cat"><option value="">All categories</option><option>permissive</option><option>weak-copyleft</option><option>copyleft</option><option>network-copyleft</option><option>public-domain</option><option>unknown</option></select>
+        <label class="p-checkbox--inline"><input class="p-checkbox__input" type="checkbox" id="l-unrec"><span class="p-checkbox__label">Include unrecognised names</span></label>
+        <p class="sbom-count u-text--muted" id="l-count"></p>
+      </div>
+      <div class="col-12">
+        <table class="sbom-table">
+          <thead><tr><th>License</th><th>Category</th><th class="u-align--right">Packages</th><th>Also written as</th><th>Examples</th></tr></thead>
+          <tbody id="licenses"></tbody>
+        </table>
+        <p class="p-text--small u-text--muted">Licenses are shown as SPDX identifiers. Debian and upstream spellings (Expat, GPL-2+, BSD3…) are grouped under the identifier they stand for; the original text is kept in the SBOM. Unrecognised names are usually labels a package's copyright file defines for itself. Categories are a triage aid, not legal advice.</p>
+      </div>
+    </div>
+  </div>
+
+  <div role="tabpanel" id="files-panel" aria-labelledby="tab-files" hidden>
+    <div class="row">
+      <div class="col-8 col-medium-6">
+        <p>These files are the report bundle. Feed the SBOMs to any SPDX or CycloneDX tool; <code>report.json</code> is the summary used for estate-wide reporting.</p>
+        <ul class="p-list--divided" id="files"></ul>
+      </div>
+    </div>
+  </div>
 </main>
-<footer>Generated by ubuntu-sbom · package data from <a href="https://github.com/anchore/syft">Syft</a>, vulnerability matching by <a href="https://github.com/anchore/grype">Grype</a>, license evaluation by <a href="https://github.com/anchore/grant">Grant</a></footer>
+
+<footer class="p-strip is-shallow">
+  <div class="row">
+    <div class="col-12">
+      <p class="p-text--small u-text--muted u-no-margin--bottom">Generated by ubuntu-sbom · package data from <a href="https://github.com/anchore/syft">Syft</a>, vulnerability matching by <a href="https://github.com/anchore/grype">Grype</a>, license evaluation by <a href="https://github.com/anchore/grant">Grant</a> · styled with <a href="https://vanillaframework.io">Vanilla</a></p>
+    </div>
+  </div>
+</footer>
 <script src="app.js"></script>
 </body>
 </html>

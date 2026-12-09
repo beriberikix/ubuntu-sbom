@@ -237,7 +237,12 @@ built without changing the tool.
 go build ./cmd/ubuntu-sbom          # binary
 snapcraft pack                      # snap
 go test ./...
+internal/web/style/build.sh         # web view CSS (needs Node; output is committed)
 ```
+
+The web view uses [Vanilla Framework](https://vanillaframework.io). Its
+stylesheet is compiled from `internal/web/style` and committed, so building
+the binary or snap does not need Node.
 
 ## Acknowledgements
 

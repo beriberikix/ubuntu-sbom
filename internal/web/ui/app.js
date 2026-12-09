@@ -8,10 +8,10 @@ let current = "latest";
 function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
-function sev(s) { s = s || "unknown"; return `<span class="sev ${esc(s)}">${esc(s)}</span>`; }
+function sev(s) { s = SEV.includes(s) ? s : "unknown"; return `<span class="p-status-label--${s}">${s}</span>`; }
 function pills(counts) {
   if (!counts) return "";
-  return `<span class="pills">${SEV.filter((s) => counts[s]).map((s) => `<span class="sev ${s}" title="${s}">${counts[s]}</span>`).join("")}</span>`;
+  return `<span class="sbom-severities">${SEV.filter((s) => counts[s]).map((s) => `<span class="p-status-label--${s}" title="${s}">${counts[s]}</span>`).join("")}</span>`;
 }
 async function getJSON(url) {
   const r = await fetch(url);
@@ -19,35 +19,60 @@ async function getJSON(url) {
   return r.json();
 }
 function banner(msg, err) {
-  const b = $("#banner");
-  b.hidden = !msg; b.textContent = msg || ""; b.classList.toggle("err", !!err);
+  $("#banner").hidden = !msg;
+  $("#banner-msg").textContent = msg || "";
+  $("#banner-box").className = err ? "p-notification--negative" : "p-notification--information";
 }
 
+// Vanilla themes: follow the system's light or dark preference.
+const dark = window.matchMedia("(prefers-color-scheme: dark)");
+function theme() { document.body.classList.toggle("is-dark", dark.matches); document.body.classList.toggle("is-paper", !dark.matches); }
+dark.addEventListener("change", theme); theme();
+
 // ---- tabs -----------------------------------------------------------------
-document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => {
-  document.querySelectorAll(".tabs button").forEach((x) => x.setAttribute("aria-selected", x === b));
-  document.querySelectorAll("[data-panel]").forEach((p) => (p.hidden = p.dataset.panel !== b.dataset.tab));
-}));
+// Vanilla tabs (https://vanillaframework.io/docs/patterns/tabs), with the
+// ARIA tabs keyboard model: arrow keys move between tabs.
+const TABS = [...document.querySelectorAll('[role="tab"]')];
+function selectTab(tab, focus) {
+  for (const t of TABS) {
+    const on = t === tab;
+    t.setAttribute("aria-selected", on);
+    t.tabIndex = on ? 0 : -1;
+    document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
+  }
+  if (focus) tab.focus();
+}
+TABS.forEach((t, i) => {
+  t.addEventListener("click", () => selectTab(t));
+  t.addEventListener("keydown", (e) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (step) { e.preventDefault(); selectTab(TABS[(i + step + TABS.length) % TABS.length], true); }
+    if (e.key === "Home") { e.preventDefault(); selectTab(TABS[0], true); }
+    if (e.key === "End") { e.preventDefault(); selectTab(TABS[TABS.length - 1], true); }
+  });
+});
 
 // ---- rendering --------------------------------------------------------------
 function renderHeader() {
   const h = R.host;
   const s = R.subject;
-  let title = h ? `${s.name} · ${h.os.prettyName} · ${h.variant}` : `${s.kind} ${s.name} ${s.version || ""}`;
-  $("#subject").textContent = `${title} · scanned ${new Date(R.generatedAt).toLocaleString()}`;
+  $("#subject").textContent = h ? `${s.name} · ${h.os.prettyName} · ${h.variant}` : `${s.kind} ${s.name} ${s.version || ""}`;
+  $("#scanned").textContent = `Scanned ${new Date(R.generatedAt).toLocaleString()}`;
 }
 
 function renderCards() {
   const sm = R.summary, v = sm.vulnerabilities;
   const total = v ? Object.values(v).reduce((a, b) => a + b, 0) : null;
+  const fixBy = sm.fixableBy ? [["os", R.host ? "apt upgrade" : "Ubuntu packages"], ["snaps", "inside snaps"], ["other", "other software"]]
+    .filter(([k]) => sm.fixableBy[k]).map(([k, l]) => `${sm.fixableBy[k]} ${l}`).join(" · ") : "";
   const cards = [
-    [sm.packages, "packages"],
-    [sm.snaps || "–", "snaps"],
-    [total ?? "–", total === null ? "vulnerabilities not checked" : `distinct vulnerabilities ${pills(v)}`],
-    [total === null ? "–" : (sm.fixable || 0), `have a fix${sm.fixableBy ? `<br><small>${[["os", R.host ? "apt upgrade" : "Ubuntu packages"], ["snaps", "inside snaps"], ["other", "other software"]].filter(([k]) => sm.fixableBy[k]).map(([k, l]) => `${sm.fixableBy[k]} ${l}`).join(" · ")}</small>` : ""}`],
-    [sm.distinctLicenses, "distinct licenses"],
+    [sm.packages, sm.snaps ? `packages, in ${sm.snaps} snaps and the system` : "packages", ""],
+    [total ?? "–", total === null ? "vulnerabilities not checked" : "distinct vulnerabilities", pills(v)],
+    [total === null ? "–" : (sm.fixable || 0), "have a fix", fixBy ? `<span class="p-text--small">${esc(fixBy)}</span>` : ""],
+    [sm.distinctLicenses, "licenses", ""],
   ];
-  $("#cards").innerHTML = cards.map(([n, l]) => `<div class="card"><div class="n">${esc(n)}</div><div class="l">${l}</div></div>`).join("");
+  $("#cards").innerHTML = cards.map(([n, l, extra]) => `<div class="col-3 col-medium-3 p-card">
+    <p class="sbom-stat u-text--figures">${esc(n)}</p><p class="u-text--muted u-no-margin--bottom">${esc(l)}</p>${extra ? `<div>${extra}</div>` : ""}</div>`).join("");
 }
 
 function renderOverview() {
@@ -68,15 +93,15 @@ function renderOverview() {
   else if (p) add("Built by", p.ci);
   if (R.vulnerabilities) add("Vulnerability data", `built ${new Date(R.vulnerabilities.db.built).toLocaleDateString()}${R.vulnerabilities.esmConsidered ? ", Ubuntu Pro fixes considered" : ""}`);
   add("Tool", `${R.tool.name} ${R.tool.version}`);
-  $("#facts").innerHTML = facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("");
-  $("#notes").innerHTML = (R.notes || []).map((n) => `<li>${esc(n)}</li>`).join("") || "<li>None</li>";
+  $("#facts").innerHTML = facts.map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${v}</td></tr>`).join("");
+  $("#notes").innerHTML = (R.notes || []).map((n) => `<li class="p-list__item">${esc(n)}</li>`).join("") || `<li class="p-list__item u-text--muted">None</li>`;
 
   const snaps = R.snaps || [];
   $("#snaps-wrap").hidden = snaps.length === 0;
-  $("#snaps").innerHTML = snaps.map((s) => `<tr><td><a href="#" data-snap="${esc(s.name)}">${esc(s.name)}</a></td><td>${esc(s.version)}</td><td>${esc(s.revision)}</td><td>${esc(s.type)}</td><td>${esc(s.base)}</td><td>${esc(s.channel)}</td><td class="num">${s.packages}</td><td>${pills(s.vulnerabilities)}</td></tr>`).join("");
+  $("#snaps").innerHTML = snaps.map((s) => `<tr><td><a href="#" data-snap="${esc(s.name)}">${esc(s.name)}</a></td><td>${esc(s.version)}</td><td class="u-align--right">${esc(s.revision)}</td><td>${esc(s.type)}</td><td>${esc(s.base)}</td><td>${esc(s.channel)}</td><td class="u-align--right">${s.packages}</td><td>${pills(s.vulnerabilities)}</td></tr>`).join("");
   document.querySelectorAll("[data-snap]").forEach((a) => a.addEventListener("click", (e) => {
     e.preventDefault(); $("#p-snap").value = a.dataset.snap; renderPackages();
-    document.querySelector('[data-tab="packages"]').click();
+    selectTab($("#tab-packages"));
   }));
 }
 
@@ -108,13 +133,13 @@ function renderVulns() {
     (!q || [f.id, f.package, f.snap, ...f.packages, ...(f.related || [])].some((x) => (x || "").toLowerCase().includes(q))));
   $("#v-count").textContent = `${rows.length} of ${ISSUES.length}`;
   $("#vulns").innerHTML = rows.slice(0, LIMIT).map((f) => `<tr>
-    <td>${sev(f.severity)}${f.knownExploited ? ' <span class="kev" title="CISA Known Exploited Vulnerability">KEV</span>' : ""}</td>
+    <td>${sev(f.severity)}${f.knownExploited ? ' <span class="sbom-kev" title="CISA Known Exploited Vulnerability">KEV</span>' : ""}</td>
     <td>${f.url ? `<a href="${esc(f.url)}" rel="noreferrer" target="_blank">${esc(f.id)}</a>` : esc(f.id)}${f.related ? `<br><small>${esc(f.related.join(", "))}</small>` : ""}</td>
     <td>${esc(f.package)}${f.packages.length > 1 || f.packages[0] !== f.package ? `<br><small title="${esc(f.packages.join(", "))}">${f.packages.length} package${f.packages.length > 1 ? "s" : ""}: ${esc(f.packages.slice(0, 3).join(", "))}${f.packages.length > 3 ? "…" : ""}</small>` : ""}</td>
     <td>${esc(f.version)}</td><td>${esc(f.snap)}</td>
     <td>${f.fixState === "fixed" ? esc((f.fixVersions || []).join(", ")) : esc(f.fixState)}</td>
-    <td class="num">${f.epss ? (f.epss * 100).toFixed(1) + "%" : ""}</td></tr>`).join("") +
-    (rows.length > LIMIT ? `<tr><td colspan="7" class="more">Showing ${LIMIT}; refine the filter to see more.</td></tr>` : "");
+    <td class="u-align--right">${f.epss ? (f.epss * 100).toFixed(1) + "%" : ""}</td></tr>`).join("") +
+    (rows.length > LIMIT ? `<tr><td colspan="7" class="u-text--muted">Showing ${LIMIT}; refine the filter to see more.</td></tr>` : "");
 }
 
 function renderPackages() {
@@ -122,8 +147,8 @@ function renderPackages() {
   const rows = R.packages.filter((p) => (!t || p.type === t) && (!sn || (sn === "-" ? !p.snap : p.snap === sn)) &&
     (!q || [p.name, p.version, p.purl].some((x) => (x || "").toLowerCase().includes(q))));
   $("#p-count").textContent = `${rows.length} of ${R.packages.length}`;
-  $("#packages").innerHTML = rows.slice(0, LIMIT).map((p) => `<tr><td>${esc(p.name)}</td><td>${esc(p.version)}</td><td>${esc(p.type)}</td><td>${esc(p.snap)}</td><td>${esc((p.licenses || []).join(", "))}</td><td class="purl">${esc(p.purl)}</td></tr>`).join("") +
-    (rows.length > LIMIT ? `<tr><td colspan="6" class="more">Showing ${LIMIT}; refine the filter to see more.</td></tr>` : "");
+  $("#packages").innerHTML = rows.slice(0, LIMIT).map((p) => `<tr><td>${esc(p.name)}</td><td>${esc(p.version)}</td><td>${esc(p.type)}</td><td>${esc(p.snap)}</td><td>${esc((p.licenses || []).join(", "))}</td><td class="sbom-purl">${esc(p.purl)}</td></tr>`).join("") +
+    (rows.length > LIMIT ? `<tr><td colspan="6" class="u-text--muted">Showing ${LIMIT}; refine the filter to see more.</td></tr>` : "");
 }
 
 const CATS = ["permissive", "weak-copyleft", "copyleft", "network-copyleft", "public-domain", "unknown"];
@@ -137,18 +162,18 @@ function renderLicenses() {
     `${l.packagesWithoutLicense} packages declare no license; ${unrec} license names were not recognised` +
     (l.packagesWithUnidentifiedText ? `; ${l.packagesWithUnidentifiedText} packages include license text that could not be identified.` : ".");
   const bc = l.packagesByCategory || {};
-  $("#l-cats").innerHTML = CATS.filter((c) => bc[c]).map((c) => `<div class="card"><div class="n">${bc[c]}</div><div class="l">packages · ${c}</div></div>`).join("");
+  $("#l-cats").innerHTML = CATS.filter((c) => bc[c]).map((c) => `<div class="col-2 col-medium-2 p-card"><p class="sbom-stat u-text--figures">${bc[c]}</p><p class="u-text--muted u-no-margin--bottom">${c}</p></div>`).join("");
   const q = $("#l-q").value.toLowerCase(), cat = $("#l-cat").value, showUnrec = $("#l-unrec").checked;
   const rows = l.licenses.filter((e) => (showUnrec || e.spdx) && (!cat || (e.category || "unknown") === cat) &&
     (!q || [e.license, ...(e.aliases || []), ...(e.examples || [])].some((x) => (x || "").toLowerCase().includes(q))));
   $("#l-count").textContent = `${rows.length} of ${l.licenses.length}`;
-  $("#licenses").innerHTML = rows.slice(0, LIMIT).map((e) => `<tr><td>${e.spdx ? esc(e.license) : `<i>${esc(e.license)}</i>`}</td><td>${esc(e.category || (e.spdx ? "" : "unknown"))}</td><td class="num">${e.packages}</td><td><small>${esc((e.aliases || []).slice(0, 6).join(", "))}${(e.aliases || []).length > 6 ? "…" : ""}</small></td><td>${esc((e.examples || []).join(", "))}</td></tr>`).join("");
+  $("#licenses").innerHTML = rows.slice(0, LIMIT).map((e) => `<tr><td>${e.spdx ? esc(e.license) : `<i>${esc(e.license)}</i>`}</td><td>${esc(e.category || (e.spdx ? "" : "unknown"))}</td><td class="u-align--right">${e.packages}</td><td><small>${esc((e.aliases || []).slice(0, 6).join(", "))}${(e.aliases || []).length > 6 ? "…" : ""}</small></td><td>${esc((e.examples || []).join(", "))}</td></tr>`).join("");
 }
 
 function renderFiles() {
   const id = encodeURIComponent(current);
   const files = [{ path: "report.json", format: "report" }, ...R.files];
-  $("#files").innerHTML = files.map((f) => `<li><a href="api/reports/${id}/files/${encodeURIComponent(f.path)}">${esc(f.path)}</a> <small>${esc(f.format)}${f.sha256 ? " · sha256 " + esc(f.sha256.slice(0, 16)) + "…" : ""}</small></li>`).join("");
+  $("#files").innerHTML = files.map((f) => `<li class="p-list__item"><a href="api/reports/${id}/files/${encodeURIComponent(f.path)}">${esc(f.path)}</a> <br><span class="p-text--small u-text--muted">${esc(f.format)}${f.sha256 ? " · sha256 " + esc(f.sha256.slice(0, 16)) + "…" : ""}</span></li>`).join("");
 }
 
 function fillFilters() {
@@ -167,6 +192,11 @@ function render() {
 ["#v-q", "#v-sev", "#v-fixed", "#v-kev", "#v-oldk"].forEach((s) => $(s).addEventListener("input", renderVulns));
 ["#p-q", "#p-type", "#p-snap"].forEach((s) => $(s).addEventListener("input", renderPackages));
 ["#l-q", "#l-cat", "#l-unrec"].forEach((s) => $(s).addEventListener("input", renderLicenses));
+// Search boxes filter as you type; submitting does nothing, clearing re-renders.
+document.querySelectorAll("form[data-filter]").forEach((f) => {
+  f.addEventListener("submit", (e) => e.preventDefault());
+  f.addEventListener("reset", () => setTimeout(() => f.querySelector("input").dispatchEvent(new Event("input"))));
+});
 
 // ---- data -----------------------------------------------------------------
 async function loadHistory() {
@@ -206,6 +236,6 @@ $("#rescan").addEventListener("click", async () => {
 (async () => {
   const list = await loadHistory().catch(() => []);
   if (list.length) await load(list[0].id);
-  else $("#subject").textContent = "No reports yet";
+  else { $("#subject").textContent = "No reports yet"; $("#scanned").textContent = "Run a scan to see what is installed."; }
   poll();
 })();

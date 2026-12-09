@@ -8,5 +8,13 @@ This product includes software developed by Anchore, Inc.:
   - Grype  https://github.com/anchore/grype  (Apache-2.0)
   - Grant  https://github.com/anchore/grant  (Apache-2.0)
 
+The local web view (internal/web/ui) includes:
+  - Vanilla Framework 4.62.4  https://vanillaframework.io  (LGPL-3.0),
+    compiled into ui/style.css from internal/web/style; rebuild it with
+    internal/web/style/build.sh. Licence: ui/licenses/vanilla-framework.txt (with gpl-3.0.txt,
+    which the LGPL incorporates)
+  - The Ubuntu font family (Latin subsets)  (Ubuntu Font Licence 1.0).
+    Licence: ui/licenses/ubuntu-font.txt
+
 third_party/grant is a copy of Grant v0.8.0 with one import removed; see
 third_party/update-grant.sh. Its license is in third_party/grant/LICENSE.

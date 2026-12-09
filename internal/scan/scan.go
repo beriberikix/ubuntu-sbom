@@ -252,6 +252,15 @@ func runSystem(ctx context.Context, t *target.Target, opts Options) (*Result, er
 	}
 	res.SBOM = s
 	normaliseDistro(s, h)
+	if h.Variant == platform.Core {
+		// The root is the boot base snap: fold its ELF packaging notes into
+		// its debs as for any other snap (on classic systems dpkg's file
+		// lists already do this).
+		mergeDuplicateDebs(s)
+		if n := mismatchNote("core"+strings.TrimSuffix(h.OS.VersionID, ".04"), foldSourcePackages(s, h.Root)); n != "" {
+			res.Notes = append(res.Notes, n)
+		}
+	}
 
 	// On Ubuntu Core the root filesystem *is* the boot base snap, so its
 	// packages are attributed to that snap rather than scanned twice.
@@ -295,6 +304,10 @@ func runSystem(ctx context.Context, t *target.Target, opts Options) (*Result, er
 			slog.Info("scanning snap", "snap", sn.Name, "revision", sn.Revision)
 			results[i].sbom, results[i].err = scanDir(ctx, sn.Dir, noise, source.Alias{Name: sn.Name, Version: sn.Version}, installedSnapConfig())
 			if results[i].err == nil {
+				mergeDuplicateDebs(results[i].sbom)
+				if sn.Type == "kernel" {
+					addKernelPackage(results[i].sbom, sn.Dir, sn.Version)
+				}
 				results[i].mismatches = foldSourcePackages(results[i].sbom, sn.Dir)
 			}
 		}()
@@ -341,12 +354,16 @@ func runSnapArtifact(ctx context.Context, t *target.Target) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
+	y, _ := platform.ReadSnapYAML(t.Path)
+	mergeDuplicateDebs(s)
+	if y.Type == "kernel" {
+		addKernelPackage(s, t.Path, y.Version)
+	}
 	mismatches := foldSourcePackages(s, t.Path)
 	res := &Result{SBOM: emptyLike(s), Subject: t.Subject, Release: map[artifact.ID]string{}, Snaps: map[artifact.ID]platform.Snap{}}
 	if n := mismatchNote(t.Subject.Name, mismatches); n != "" {
 		res.Notes = append(res.Notes, n)
 	}
-	y, _ := platform.ReadSnapYAML(t.Path)
 	sn := platform.Snap{Name: y.Name, Version: y.Version, Revision: t.Subject.Revision, SnapID: t.Subject.SnapID, Type: y.Type, Base: y.Base, Grade: y.Grade, Confinement: y.Confinement, License: y.License, Summary: y.Summary, Archs: y.Architectures}
 	sn.Dir = t.Path
 	rel := platform.SnapRelease(sn)

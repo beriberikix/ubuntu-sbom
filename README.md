@@ -30,7 +30,9 @@ It needs no configuration. It works out:
   library than its manifest says, the report notes it, and the library is
   checked at the version actually shipped.
   On Ubuntu Core, the root filesystem is attributed to the boot base snap
-  instead of being counted twice.
+  instead of being counted twice. The kernel snap is checked as the Ubuntu
+  kernel it was built from (`linux` 6.8.0-31.31, say), and snaps without a
+  base as the release they were built on.
 - **Which Ubuntu release each package came from.** Debs inside a `core22`
   snap are checked against Ubuntu 22.04 security data, even on a 24.04 host.
   Package URLs record this (`distro=ubuntu-22.04`), so it survives in the SBOM.
@@ -76,6 +78,11 @@ sudo snap set ubuntu-sbom serve.rescan-every=12h   # optional
 On a headless Ubuntu Core device, reach the page through an SSH tunnel
 (`ssh -L 8099:localhost:8099 device`). If you really mean to expose it on the
 network, set `serve.listen=0.0.0.0:8099`. The page has no authentication.
+
+Ubuntu Core does not connect the `home` interface automatically. Reports go
+to the snap's own directory unless you pass `-o`; to write them to your home
+directory, `sudo snap connect ubuntu-sbom:home`. Tested on Ubuntu Core 20, 24
+and 26.
 
 ### Options
 

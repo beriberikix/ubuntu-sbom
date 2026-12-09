@@ -306,7 +306,7 @@ func runSystem(ctx context.Context, t *target.Target, opts Options) (*Result, er
 			res.Notes = append(res.Notes, n)
 		}
 		snapPkg := newSnapPackage(r.snap)
-		res.add(snapPkg, platform.BaseRelease(r.snap.EffectiveBase()))
+		res.add(snapPkg, platform.SnapRelease(r.snap))
 		res.Snaps[snapPkg.ID()] = r.snap
 		switch {
 		case r.snap.Name == bootBase:
@@ -316,7 +316,7 @@ func runSystem(ctx context.Context, t *target.Target, opts Options) (*Result, er
 		case r.err != nil:
 			res.Notes = append(res.Notes, fmt.Sprintf("snap %s: %v", r.snap.Name, r.err))
 		default:
-			res.adopt(snapPkg, r.sbom, "/snap/"+r.snap.Name+"/"+r.snap.Revision, platform.BaseRelease(r.snap.EffectiveBase()))
+			res.adopt(snapPkg, r.sbom, "/snap/"+r.snap.Name+"/"+r.snap.Revision, platform.SnapRelease(r.snap))
 		}
 	}
 	return res, nil
@@ -348,14 +348,15 @@ func runSnapArtifact(ctx context.Context, t *target.Target) (*Result, error) {
 	}
 	y, _ := platform.ReadSnapYAML(t.Path)
 	sn := platform.Snap{Name: y.Name, Version: y.Version, Revision: t.Subject.Revision, SnapID: t.Subject.SnapID, Type: y.Type, Base: y.Base, Grade: y.Grade, Confinement: y.Confinement, License: y.License, Summary: y.Summary, Archs: y.Architectures}
-	rel := platform.BaseRelease(sn.EffectiveBase())
+	sn.Dir = t.Path
+	rel := platform.SnapRelease(sn)
 	snapPkg := newSnapPackage(sn)
 	res.add(snapPkg, rel)
 	res.Snaps[snapPkg.ID()] = sn
 	res.adopt(snapPkg, s, "", rel)
 	if res.SBOM.Artifacts.LinuxDistribution == nil && rel != "" {
 		// The snap's debs come from its base; say so for consumers.
-		res.SBOM.Artifacts.LinuxDistribution = &linux.Release{ID: "ubuntu", VersionID: rel, Name: "Ubuntu", PrettyName: "Ubuntu " + rel + " (snap base " + sn.EffectiveBase() + ")"}
+		res.SBOM.Artifacts.LinuxDistribution = &linux.Release{ID: "ubuntu", VersionID: rel, Name: "Ubuntu", PrettyName: "Ubuntu " + rel + snapBaseLabel(sn)}
 	}
 	return res, nil
 }
@@ -555,4 +556,11 @@ func newSnapPackage(s platform.Snap) pkg.Package {
 	}
 	p.SetID()
 	return p
+}
+
+func snapBaseLabel(sn platform.Snap) string {
+	if b := sn.EffectiveBase(); b != "" {
+		return " (snap base " + b + ")"
+	}
+	return " (snap build environment)"
 }

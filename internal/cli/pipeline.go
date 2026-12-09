@@ -2,7 +2,9 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -101,7 +103,7 @@ func run(ctx context.Context, o runOptions) (*runResult, error) {
 		dir = defaultOutputDir(r)
 	}
 	if err := report.Write(dir, r, res.SBOM, o.Formats, v); err != nil {
-		return nil, err
+		return nil, confinementHint(err, dir)
 	}
 	return &runResult{Report: r, SBOM: res.SBOM, Vulns: v, Dir: dir}, nil
 }
@@ -123,4 +125,25 @@ func defaultOutputDir(r *report.Report) string {
 		name = string(r.Subject.Kind)
 	}
 	return filepath.Join(base, name+"-"+r.GeneratedAt.Format("20060102-150405"))
+}
+
+// confinementHint explains a permission error writing the report from
+// inside the snap, where only some paths are writable.
+func confinementHint(err error, dir string) error {
+	if !errors.Is(err, fs.ErrPermission) || os.Getenv("SNAP_NAME") == "" {
+		return err
+	}
+	home, _ := os.UserHomeDir()
+	if real := os.Getenv("SNAP_REAL_HOME"); real != "" {
+		home = real
+	}
+	hint := "the snap can write to $SNAP_USER_COMMON (the default, " + os.Getenv("SNAP_USER_COMMON") + ")"
+	if home != "" && (dir == home || strings.HasPrefix(dir, home+"/")) && !strings.HasPrefix(dir, home+"/.") {
+		hint = "to write to your home directory, connect the home interface: sudo snap connect " + os.Getenv("SNAP_NAME") + ":home (Ubuntu Core does not connect it automatically); or " + hint
+	} else if strings.HasPrefix(dir, "/media/") || strings.HasPrefix(dir, "/mnt/") || strings.HasPrefix(dir, "/run/media/") {
+		hint = "to write to removable media, connect: sudo snap connect " + os.Getenv("SNAP_NAME") + ":removable-media; or " + hint
+	} else {
+		hint = "snap confinement does not allow writing to " + dir + "; " + hint + ", your home directory or removable media"
+	}
+	return fmt.Errorf("%w\n  %s", err, hint)
 }

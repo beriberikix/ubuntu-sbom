@@ -206,6 +206,41 @@ func BaseRelease(base string) string {
 	return ""
 }
 
+// SnapRelease is the Ubuntu release a snap's staged debs come from: its
+// base's, or for snaps without one (kernels, most gadgets, snapd) the
+// release it was built on, which snapcraft records in snap/manifest.yaml
+// (pc-kernel 24 says 24.04, snapd still builds on 16.04). Only when
+// neither is known is the original core (16.04) assumed.
+func SnapRelease(s Snap) string {
+	if b := s.EffectiveBase(); b != "" {
+		return BaseRelease(b)
+	}
+	if s.Dir != "" {
+		if r := manifestBuildRelease(filepath.Join(s.Dir, "snap", "manifest.yaml")); r != "" {
+			return r
+		}
+	}
+	return BaseRelease("")
+}
+
+func manifestBuildRelease(path string) string {
+	f, err := os.Open(path)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	sc := bufio.NewScanner(f)
+	for sc.Scan() {
+		if v, ok := strings.CutPrefix(sc.Text(), "snapcraft-os-release-version-id:"); ok {
+			if r, ok := ParseRelease(strings.Trim(strings.TrimSpace(v), `'"`)); ok {
+				return r
+			}
+			return ""
+		}
+	}
+	return ""
+}
+
 func readOSRelease(path string) OSRelease {
 	var r OSRelease
 	f, err := os.Open(path)

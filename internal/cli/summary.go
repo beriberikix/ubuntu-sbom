@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/beriberikix/ubuntu-sbom/internal/platform"
 	"github.com/beriberikix/ubuntu-sbom/internal/report"
 	"github.com/beriberikix/ubuntu-sbom/internal/vuln"
 )
@@ -134,7 +135,16 @@ func fixHint(r *report.Report) string {
 		}
 	}
 	if n := by["snaps"]; n > 0 {
-		parts = append(parts, fmt.Sprintf("%d inside snaps: need new revisions from their publishers", n))
+		switch {
+		case r.Host != nil && r.Host.Variant == platform.Core:
+			// On Core the OS itself (kernel, base, snapd, gadget) ships as
+			// snaps: fixes arrive as revisions, usually already published.
+			parts = append(parts, fmt.Sprintf("%d inside snaps: sudo snap refresh (fixes to the kernel, base and snapd ship as new revisions)", n))
+		case r.Host != nil:
+			parts = append(parts, fmt.Sprintf("%d inside snaps: sudo snap refresh, or new revisions from their publishers", n))
+		default:
+			parts = append(parts, fmt.Sprintf("%d inside snaps: need new revisions from their publishers", n))
+		}
 	}
 	if n := by["other"]; n > 0 {
 		parts = append(parts, fmt.Sprintf("%d in software installed outside packages", n))

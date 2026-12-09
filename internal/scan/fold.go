@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -93,6 +94,17 @@ func foldSourcePackages(s *sbom.SBOM, dir string) []VersionMismatch {
 				continue
 			}
 			if src, ver := changelogSource(root, d.p.Name); src != "" && sameVersion(ver, d.p.Version) {
+				d.source, d.changed = src, true
+			}
+		}
+	}
+
+	// Kernel packages: the name carries the flavour, and the flavour the
+	// source (linux-modules-6.8.0-31-generic comes from linux). Kernel
+	// snaps stage these without dpkg metadata, and modules carry no notes.
+	for _, d := range debs {
+		if d.source == "" {
+			if src := kernelSource(d.p.Name, d.p.Version); src != "" {
 				d.source, d.changed = src, true
 			}
 		}
@@ -254,6 +266,27 @@ func mismatchNote(snap string, ms []VersionMismatch) string {
 		what = fmt.Sprintf("%d of its source packages ship an older build than its manifest lists", len(srcs))
 	}
 	return fmt.Sprintf("snap %s: %s (%s); vulnerabilities are checked against the builds actually shipped", snap, what, strings.Join(ex, "; "))
+}
+
+var kernelPackage = regexp.MustCompile(`^linux-(?:image|modules|modules-extra|modules-ipu6|headers|tools|buildinfo|cloud-tools)(?:-uc|-unsigned)?-(\d+\.\d+)\.\d+-\d+-([a-z0-9][a-z0-9-]*)$`)
+
+// kernelSource returns the Ubuntu kernel source package a versioned kernel
+// binary package was built from, or "" if the name is not one. The version
+// must be the kernel's own (6.8.0-31.31), which keeps meta packages
+// (linux-image-uc-generic) and unrelated names out.
+func kernelSource(name, version string) string {
+	m := kernelPackage.FindStringSubmatch(name)
+	if m == nil || !strings.HasPrefix(version, m[1]+".") {
+		return ""
+	}
+	flavour := strings.TrimSuffix(m[2], "-64k")
+	switch flavour {
+	case "generic", "lowlatency", "generic-lpae":
+		return "linux"
+	case "oem":
+		return "linux-oem-" + m[1] // linux-oem-6.8
+	}
+	return "linux-" + flavour // raspi, aws, azure, gcp, nvidia, intel-iotg...
 }
 
 // upstreamOf returns the source package and (if different from the

@@ -171,3 +171,21 @@ func TestOwnsLibrary(t *testing.T) {
 		}
 	}
 }
+
+func TestKernelSource(t *testing.T) {
+	for _, c := range []struct{ name, version, want string }{
+		{"linux-modules-6.8.0-31-generic", "6.8.0-31.31", "linux"},
+		{"linux-image-uc-6.8.0-31-generic", "6.8.0-31.31", "linux"},
+		{"linux-modules-extra-6.8.0-31-generic", "6.8.0-31.31", "linux"},
+		{"linux-image-6.8.0-1004-raspi", "6.8.0-1004.4", "linux-raspi"},
+		{"linux-modules-6.8.0-1008-nvidia-64k", "6.8.0-1008.8", "linux-nvidia"},
+		{"linux-modules-6.8.0-1006-oem", "6.8.0-1006.6", "linux-oem-6.8"},
+		{"linux-image-uc-generic", "6.8.0-31.31", ""}, // meta package
+		{"linux-firmware", "20240318.git3b128b60-0ubuntu2", ""},
+		{"linux-modules-6.8.0-31-generic", "1.0", ""}, // version is not the kernel's
+	} {
+		if got := kernelSource(c.name, c.version); got != c.want {
+			t.Errorf("kernelSource(%s) = %q, want %q", c.name, got, c.want)
+		}
+	}
+}

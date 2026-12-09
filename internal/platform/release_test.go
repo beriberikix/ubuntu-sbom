@@ -1,6 +1,10 @@
 package platform
 
-import "testing"
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
 
 func TestReleaseFromVersion(t *testing.T) {
 	for v, want := range map[string]string{
@@ -37,6 +41,26 @@ func TestParseRelease(t *testing.T) {
 	for _, in := range []string{"", "24.4", "24", "jessie", "24.05"} {
 		if got, ok := ParseRelease(in); ok {
 			t.Errorf("ParseRelease(%q) = %q, want rejection", in, got)
+		}
+	}
+}
+
+func TestSnapRelease(t *testing.T) {
+	dir := t.TempDir()
+	os.MkdirAll(filepath.Join(dir, "snap"), 0o755)
+	os.WriteFile(filepath.Join(dir, "snap", "manifest.yaml"), []byte("snapcraft-version: 8.0.5\nsnapcraft-os-release-id: ubuntu\nsnapcraft-os-release-version-id: '24.04'\nname: pc-kernel\n"), 0o644)
+	for _, c := range []struct {
+		s    Snap
+		want string
+	}{
+		{Snap{Name: "pc-kernel", Type: "kernel", Dir: dir}, "24.04"},          // from the manifest
+		{Snap{Name: "pc-kernel", Type: "kernel", Dir: t.TempDir()}, "16.04"},  // no manifest: original core
+		{Snap{Name: "pc", Type: "gadget", Base: "core22", Dir: dir}, "22.04"}, // a base wins
+		{Snap{Name: "core24", Type: "base"}, "24.04"},
+		{Snap{Name: "hello", Type: "app", Base: "core20"}, "20.04"},
+	} {
+		if got := SnapRelease(c.s); got != c.want {
+			t.Errorf("SnapRelease(%+v) = %q, want %q", c.s, got, c.want)
 		}
 	}
 }

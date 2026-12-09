@@ -127,6 +127,7 @@ func debPURL(name, version, arch, source, release string) string {
 // already reported a deb of the same name.
 func dropShadowedHeuristics(s *sbom.SBOM) {
 	known := map[string]bool{}
+	installed := map[string]bool{} // name@version in the dpkg database
 	var heuristic []pkg.Package
 	for _, p := range s.Artifacts.Packages.Sorted(pkg.DebPkg) {
 		if p.FoundBy == debDocCatalogerName {
@@ -134,9 +135,19 @@ func dropShadowedHeuristics(s *sbom.SBOM) {
 		} else {
 			known[p.Name] = true
 		}
+		if p.FoundBy == "dpkg-db-cataloger" {
+			installed[p.Name+"@"+p.Version] = true
+		}
+	}
+	// syft's snap cataloger also reads kernel changelogs under /usr/lib and
+	// /boot, which on a deb-based system repeats the installed kernel debs.
+	for _, p := range s.Artifacts.Packages.Sorted(pkg.DebPkg) {
+		if p.FoundBy == "snap-cataloger" && installed[p.Name+"@"+p.Version] {
+			heuristic = append(heuristic, p)
+		}
 	}
 	for _, p := range heuristic {
-		if known[p.Name] {
+		if known[p.Name] || p.FoundBy == "snap-cataloger" {
 			s.Artifacts.Packages.Delete(p.ID())
 		}
 	}

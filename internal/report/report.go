@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/anchore/packageurl-go"
 	"github.com/anchore/syft/syft/format"
 	"github.com/anchore/syft/syft/format/cyclonedxjson"
 	"github.com/anchore/syft/syft/format/spdxjson"
@@ -79,8 +80,11 @@ type Package struct {
 	PURL     string   `json:"purl,omitempty"`
 	Licenses []string `json:"licenses,omitempty"`
 	Snap     string   `json:"snap,omitempty"`
-	Release  string   `json:"ubuntuRelease,omitempty"`
-	FoundBy  string   `json:"foundBy,omitempty"`
+	// Source is a deb's source package, the name Ubuntu security notices
+	// and the CVE tracker use.
+	Source  string `json:"source,omitempty"`
+	Release string `json:"ubuntuRelease,omitempty"`
+	FoundBy string `json:"foundBy,omitempty"`
 }
 
 type SnapSummary struct {
@@ -92,7 +96,11 @@ type SnapSummary struct {
 type Summary struct {
 	Packages int            `json:"packages"`
 	ByType   map[string]int `json:"packagesByType"`
-	Snaps    int            `json:"snaps"`
+	// Debs installed in the system's (or image's) own dpkg database: what
+	// `apt list --installed` shows. SnapDebs are debs staged inside snaps.
+	InstalledDebs int `json:"installedDebs"`
+	SnapDebs      int `json:"snapDebs"`
+	Snaps         int `json:"snaps"`
 	// Vulnerabilities counts distinct vulnerabilities by severity.
 	Vulnerabilities map[string]int `json:"vulnerabilities,omitempty"`
 	// Findings counts vulnerability/package pairs (one CVE in five binary
@@ -167,6 +175,15 @@ func New(res *scan.Result, v *vuln.Result, l *licenses.Summary) *Report {
 		rp := Package{
 			ID: string(p.ID()), Name: p.Name, Version: p.Version, Type: string(p.Type), PURL: p.PURL,
 			Snap: parent[string(p.ID())], Release: res.Release[p.ID()], FoundBy: p.FoundBy,
+		}
+		if p.Type == pkg.DebPkg {
+			rp.Source = debSource(p)
+			switch {
+			case rp.Snap != "":
+				r.Summary.SnapDebs++
+			case p.FoundBy == "dpkg-db-cataloger":
+				r.Summary.InstalledDebs++
+			}
 		}
 		for _, l := range p.Licenses.ToSlice() {
 			if l.SPDXExpression != "" {
@@ -345,4 +362,21 @@ func newID() string {
 	b[8] = (b[8] & 0x3f) | 0x80
 	h := hex.EncodeToString(b[:])
 	return h[0:8] + "-" + h[8:12] + "-" + h[12:16] + "-" + h[16:20] + "-" + h[20:]
+}
+
+// debSource returns a deb's source package: from dpkg metadata, or from
+// the purl's upstream qualifier ("src" or "src@version").
+func debSource(p pkg.Package) string {
+	if m, ok := p.Metadata.(pkg.DpkgDBEntry); ok && m.Source != "" {
+		return m.Source
+	}
+	if u, err := packageurl.FromString(p.PURL); err == nil {
+		for _, q := range u.Qualifiers {
+			if q.Key == pkg.PURLQualifierUpstream && q.Value != "" {
+				name, _, _ := strings.Cut(q.Value, "@")
+				return name
+			}
+		}
+	}
+	return p.Name // a source builds a binary of its own name unless told otherwise
 }

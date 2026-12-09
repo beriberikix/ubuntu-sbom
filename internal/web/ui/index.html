@@ -68,6 +68,12 @@
         <ul class="p-list" id="notes"></ul>
       </div>
     </div>
+    <div class="row" id="debs-wrap">
+      <div class="col-12">
+        <h2 class="p-heading--5">Ubuntu packages</h2>
+        <ul class="p-list" id="debs-summary"></ul>
+      </div>
+    </div>
     <div class="row" id="snaps-wrap">
       <div class="col-12">
         <h2 class="p-heading--5">Snaps</h2>
@@ -114,6 +120,12 @@
           <button type="reset" class="p-search-box__reset"><i class="p-icon--close">Clear</i></button>
           <button type="submit" class="p-search-box__button"><i class="p-icon--search">Search</i></button>
         </form>
+        <label class="u-off-screen" for="p-view">Show</label>
+        <select id="p-view">
+          <option value="installed">Ubuntu packages (apt)</option>
+          <option value="snapdebs">Ubuntu packages inside snaps</option>
+          <option value="">All packages</option>
+        </select>
         <label class="u-off-screen" for="p-type">Package type</label>
         <select id="p-type"><option value="">All types</option></select>
         <label class="u-off-screen" for="p-snap">Snap</label>
@@ -122,7 +134,7 @@
       </div>
       <div class="col-12">
         <table class="sbom-table">
-          <thead><tr><th>Name</th><th>Version</th><th>Type</th><th>Snap</th><th>Licenses</th><th>Package URL</th></tr></thead>
+          <thead><tr><th>Name</th><th>Version</th><th>Type</th><th>Source package</th><th>Snap</th><th>Licenses</th><th>Package URL</th></tr></thead>
           <tbody id="packages"></tbody>
         </table>
       </div>

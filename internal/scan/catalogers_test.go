@@ -91,3 +91,18 @@ func TestDropShadowedHeuristics(t *testing.T) {
 		t.Errorf("unexpected packages: %v", s.Artifacts.Packages.Sorted())
 	}
 }
+
+func TestDropKernelChangelogDuplicates(t *testing.T) {
+	s := newSBOM()
+	dpkg := newDeb("linux-image-7.0.0-44-generic", "7.0.0-44.44", "amd64", "linux-signed", "26.04", "dpkg-db-cataloger", file.NewLocation("/var/lib/dpkg/status"))
+	dup := newDeb("linux-image-7.0.0-44-generic", "7.0.0-44.44", "amd64", "", "26.04", "snap-cataloger", file.NewLocation("/usr/lib/modules/7.0.0-44-generic/changelog"))
+	other := newDeb("linux-image-7.0.0-45-generic", "7.0.0-45.45", "amd64", "", "26.04", "snap-cataloger", file.NewLocation("/usr/lib/modules/7.0.0-45-generic/changelog"))
+	s.Artifacts.Packages.Add(dpkg, dup, other)
+	dropShadowedHeuristics(s)
+	if s.Artifacts.Packages.Package(dup.ID()) != nil {
+		t.Error("kernel changelog entry duplicating an installed deb was kept")
+	}
+	if s.Artifacts.Packages.Package(dpkg.ID()) == nil || s.Artifacts.Packages.Package(other.ID()) == nil {
+		t.Errorf("unexpected packages: %v", s.Artifacts.Packages.Sorted())
+	}
+}

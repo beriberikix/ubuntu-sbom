@@ -35,7 +35,7 @@ ubuntu-sbom.
 | `subject` | object | What the report describes. See below |
 | `host` | object, optional | Present for system scans. See below |
 | `provenance` | object, optional | Present when run in CI. See below |
-| `summary` | object | `packages`, `packagesByType`, `snaps`, `vulnerabilities` (distinct vulnerabilities per severity; absent if not checked), `vulnerabilityFindings` (vulnerability/package pairs), `fixable` (distinct vulnerabilities with a fix available), `fixableBy` (that number split by who can act: `os` for Ubuntu packages, `snaps` for software inside snaps, `other`), `inactiveKernelFindings` (findings only in installed kernels that are not running), `distinctLicenses` (recognised SPDX licenses) |
+| `summary` | object | `packages`, `packagesByType`, `installedDebs` (debs in the system's or image's own dpkg database: the same list as `apt list --installed`), `snapDebs` (debs staged inside snaps), `snaps`, `vulnerabilities` (distinct vulnerabilities per severity; absent if not checked), `vulnerabilityFindings` (vulnerability/package pairs), `fixable` (distinct vulnerabilities with a fix available), `fixableBy` (that number split by who can act: `os` for Ubuntu packages, `snaps` for software inside snaps, `other`), `inactiveKernelFindings` (findings only in installed kernels that are not running), `distinctLicenses` (recognised SPDX licenses) |
 | `snaps` | array, optional | Every snap in the subject, with `packages` and distinct `vulnerabilities` counts attributed to it |
 | `vulnerabilities` | object, optional | `db` (`built`, `schemaVersion`), `esmConsidered`, and `findings` |
 | `licenses` | object | `licenses` (inventory, see below), `packagesWithoutLicense`, `unrecognisedLicenses`, `packagesWithUnidentifiedText` (license text found but not identified), `packagesByCategory`, and with a policy `policy` and `violations` |
@@ -128,7 +128,10 @@ attributed with confidence remain separate packages.
 ### `packages[]`
 
 `id`, `name`, `version`, `type`, `purl`, `licenses`, `snap` (containing snap),
+`source` (debs: the source package, the name Ubuntu security notices use),
 `ubuntuRelease` (the release the package was matched against), `foundBy`.
+The debs `apt list --installed` shows are those with `type` `deb`, no
+`snap`, and `foundBy` `dpkg-db-cataloger`.
 
 Deb purls carry `distro=ubuntu-YY.MM`. Snaps use
 `pkg:generic/snap/<name>@<version>` with `arch`, `base`, `channel`, `revision`,

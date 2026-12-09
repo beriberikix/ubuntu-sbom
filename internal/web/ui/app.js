@@ -65,8 +65,11 @@ function renderCards() {
   const total = v ? Object.values(v).reduce((a, b) => a + b, 0) : null;
   const fixBy = sm.fixableBy ? [["os", R.host ? "apt upgrade" : "Ubuntu packages"], ["snaps", "inside snaps"], ["other", "other software"]]
     .filter(([k]) => sm.fixableBy[k]).map(([k, l]) => `${sm.fixableBy[k]} ${l}`).join(" · ") : "";
+  const installed = installedLabel();
   const cards = [
-    [sm.packages, sm.snaps ? `packages, in ${sm.snaps} snaps and the system` : "packages", ""],
+    sm.installedDebs
+      ? [sm.installedDebs, installed.long, `<span class="p-text--small">${esc(sm.packages)} packages in all${sm.snaps ? `, including ${esc(sm.snapDebs || 0)} Ubuntu packages inside ${esc(sm.snaps)} snaps` : ""}</span>`]
+      : [sm.packages, sm.snaps ? `packages, in ${sm.snaps} snaps and the system` : "packages", ""],
     [total ?? "–", total === null ? "vulnerabilities not checked" : "distinct vulnerabilities", pills(v)],
     [total === null ? "–" : (sm.fixable || 0), "have a fix", fixBy ? `<span class="p-text--small">${esc(fixBy)}</span>` : ""],
     [sm.distinctLicenses, "licenses", ""],
@@ -98,11 +101,22 @@ function renderOverview() {
   $("#facts").innerHTML = facts.map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${v}</td></tr>`).join("");
   $("#notes").innerHTML = (R.notes || []).map((n) => `<li class="p-list__item">${esc(n)}</li>`).join("") || `<li class="p-list__item u-text--muted">None</li>`;
 
+  const sm = R.summary, inst = R.packages.filter(isInstalledDeb).length, inSnaps = R.packages.filter(VIEWS.snapdebs).length;
+  $("#debs-wrap").hidden = !inst && !inSnaps;
+  $("#debs-summary").innerHTML = [
+    inst ? `<li class="p-list__item"><a href="#" data-view="installed">${inst} ${esc(installedLabel().long)}</a>${R.host ? ` <span class="u-text--muted">— the same list as <code>apt list --installed</code></span>` : ""}</li>` : "",
+    inSnaps ? `<li class="p-list__item"><a href="#" data-view="snapdebs">${inSnaps} Ubuntu packages inside ${sm.snaps || ""} snaps</a> <span class="u-text--muted">— staged into the snaps by their publishers; updated when the snap is</span></li>` : "",
+  ].join("");
+  document.querySelectorAll("[data-view]").forEach((a) => a.addEventListener("click", (e) => {
+    e.preventDefault(); $("#p-view").value = a.dataset.view; $("#p-type").value = ""; $("#p-snap").value = ""; renderPackages();
+    selectTab($("#tab-packages"));
+  }));
+
   const snaps = R.snaps || [];
   $("#snaps-wrap").hidden = snaps.length === 0;
   $("#snaps").innerHTML = snaps.map((s) => `<tr><td><a href="#" data-snap="${esc(s.name)}">${esc(s.name)}</a></td><td>${esc(s.version)}</td><td class="u-align--right">${esc(s.revision)}</td><td>${esc(s.type)}</td><td>${esc(s.base)}</td><td>${esc(s.channel)}</td><td class="u-align--right">${s.packages}</td><td>${pills(s.vulnerabilities)}</td></tr>`).join("");
   document.querySelectorAll("[data-snap]").forEach((a) => a.addEventListener("click", (e) => {
-    e.preventDefault(); $("#p-snap").value = a.dataset.snap; renderPackages();
+    e.preventDefault(); $("#p-view").value = ""; $("#p-snap").value = a.dataset.snap; renderPackages();
     selectTab($("#tab-packages"));
   }));
 }
@@ -144,13 +158,23 @@ function renderVulns() {
     (rows.length > LIMIT ? `<tr><td colspan="7" class="u-text--muted">Showing ${LIMIT}; refine the filter to see more.</td></tr>` : "");
 }
 
+// "Installed" debs are the ones in the system's (or image's) own dpkg
+// database: what `apt list --installed` shows.
+function isInstalledDeb(p) { return p.type === "deb" && !p.snap && (p.foundBy ? p.foundBy === "dpkg-db-cataloger" : true); }
+function installedLabel() {
+  return R.host
+    ? { short: "Ubuntu packages (apt)", long: "Ubuntu packages installed with apt" }
+    : { short: "Ubuntu packages", long: "Ubuntu packages installed in it" };
+}
+const VIEWS = { installed: isInstalledDeb, snapdebs: (p) => p.type === "deb" && !!p.snap };
+
 function renderPackages() {
-  const q = $("#p-q").value.toLowerCase(), t = $("#p-type").value, sn = $("#p-snap").value;
-  const rows = R.packages.filter((p) => (!t || p.type === t) && (!sn || (sn === "-" ? !p.snap : p.snap === sn)) &&
-    (!q || [p.name, p.version, p.purl].some((x) => (x || "").toLowerCase().includes(q))));
+  const q = $("#p-q").value.toLowerCase(), t = $("#p-type").value, sn = $("#p-snap").value, view = VIEWS[$("#p-view").value];
+  const rows = R.packages.filter((p) => (!view || view(p)) && (!t || p.type === t) && (!sn || (sn === "-" ? !p.snap : p.snap === sn)) &&
+    (!q || [p.name, p.version, p.purl, p.source].some((x) => (x || "").toLowerCase().includes(q))));
   $("#p-count").textContent = `${rows.length} of ${R.packages.length}`;
-  $("#packages").innerHTML = rows.slice(0, LIMIT).map((p) => `<tr><td>${esc(p.name)}</td><td>${esc(p.version)}</td><td>${esc(p.type)}</td><td>${esc(p.snap)}</td><td>${esc((p.licenses || []).join(", "))}</td><td class="sbom-purl">${esc(p.purl)}</td></tr>`).join("") +
-    (rows.length > LIMIT ? `<tr><td colspan="6" class="u-text--muted">Showing ${LIMIT}; refine the filter to see more.</td></tr>` : "");
+  $("#packages").innerHTML = rows.slice(0, LIMIT).map((p) => `<tr><td>${esc(p.name)}</td><td>${esc(p.version)}</td><td>${esc(p.type)}</td><td>${p.source && p.source !== p.name ? esc(p.source) : ""}</td><td>${esc(p.snap)}</td><td>${esc((p.licenses || []).join(", "))}</td><td class="sbom-purl">${esc(p.purl)}</td></tr>`).join("") +
+    (rows.length > LIMIT ? `<tr><td colspan="7" class="u-text--muted">Showing ${LIMIT}; refine the filter to see more.</td></tr>` : "");
 }
 
 const CATS = ["permissive", "weak-copyleft", "copyleft", "network-copyleft", "public-domain", "unknown"];
@@ -181,6 +205,9 @@ function renderFiles() {
 function fillFilters() {
   const types = [...new Set(R.packages.map((p) => p.type))].sort();
   $("#p-type").innerHTML = `<option value="">All types</option>` + types.map((t) => `<option>${esc(t)}</option>`).join("");
+  // Start on the installed Ubuntu packages when there are any.
+  $("#p-view").options[0].textContent = installedLabel().short;
+  $("#p-view").value = R.packages.some(isInstalledDeb) ? "installed" : "";
   const snaps = (R.snaps || []).map((s) => s.name);
   $("#p-snap").innerHTML = `<option value="">Anywhere</option>` + (snaps.length ? `<option value="-">Outside snaps</option>` : "") + snaps.map((s) => `<option>${esc(s)}</option>`).join("");
 }
@@ -192,7 +219,7 @@ function render() {
 }
 
 ["#v-q", "#v-sev", "#v-fixed", "#v-kev", "#v-oldk"].forEach((s) => $(s).addEventListener("input", renderVulns));
-["#p-q", "#p-type", "#p-snap"].forEach((s) => $(s).addEventListener("input", renderPackages));
+["#p-q", "#p-view", "#p-type", "#p-snap"].forEach((s) => $(s).addEventListener("input", renderPackages));
 ["#l-q", "#l-cat", "#l-unrec"].forEach((s) => $(s).addEventListener("input", renderLicenses));
 // Search boxes filter as you type; submitting does nothing, clearing re-renders.
 document.querySelectorAll("form[data-filter]").forEach((f) => {

@@ -79,7 +79,7 @@ func printSummary(w io.Writer, res *runResult, failOn string, onlyFixed bool) {
 			}
 		}
 		fmt.Fprintf(w, "  Licenses:         %d recognised (packages: %s)\n", len(l.Licenses)-l.Unrecognised, strings.Join(cats, ", "))
-		fmt.Fprintf(w, "                    %d packages declare none; %d names not recognised\n", l.Unlicensed, l.Unrecognised)
+		fmt.Fprintf(w, "                    %d packages declare none; %d names not recognised; %d packages have unidentified license text\n", l.Unlicensed, l.Unrecognised, l.UnidentifiedText)
 	}
 
 	if res.Vulns != nil {

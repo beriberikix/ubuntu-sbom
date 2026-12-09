@@ -24,7 +24,7 @@ var aliases = map[string]string{
 	"apache-2-llvm-exceptions":       "Apache-2.0 WITH LLVM-exception",
 	"apache-2.0-with-llvm-exception": "Apache-2.0 WITH LLVM-exception",
 	"bsd2":                           "BSD-2-Clause", "bsd-2": "BSD-2-Clause", "bsd 2-clause": "BSD-2-Clause", "simplified bsd": "BSD-2-Clause", "freebsd": "BSD-2-Clause-FreeBSD",
-	"bsd3": "BSD-3-Clause", "bsd-3": "BSD-3-Clause", "bsd 3-clause": "BSD-3-Clause", "new bsd": "BSD-3-Clause", "modified bsd": "BSD-3-Clause", "bsd license": "BSD-3-Clause",
+	"bsd3": "BSD-3-Clause", "bsd-3": "BSD-3-Clause", "bsd 3-clause": "BSD-3-Clause", "new bsd": "BSD-3-Clause", "modified bsd": "BSD-3-Clause",
 	"bsd-4": "BSD-4-Clause", "bsd4": "BSD-4-Clause",
 	"isc license": "ISC", "isc-license": "ISC",
 	"python": "PSF-2.0", "psf": "PSF-2.0", "psfl": "PSF-2.0", "psf-2": "PSF-2.0", "python software foundation license": "PSF-2.0", "psf license": "PSF-2.0",
@@ -56,6 +56,9 @@ var gnu = regexp.MustCompile(`(?i)^(a?gpl|lgpl|gfdl|gfdl-niv)[ -]?v?(\d(?:\.\d)?
 // copies apart: "BSD-3-clause-Google", "BSD3_DEShaw".
 var bsdHolder = regexp.MustCompile(`(?i)^bsd[-_ ]?([234])(?:[-_ ]?clause)?[-_ ].+$`)
 
+// "BSD-2-Clause-alike", "BSD-3-style-modified": not the license itself.
+var looseVariant = regexp.MustCompile(`(?i)(alike|like|style|variant|modified|similar)`)
+
 // Public domain is a statement, not a license; it gets a stable reference.
 var publicDomain = regexp.MustCompile(`(?i)^([a-z]+[-_])*(pd|public[- _]domain)([-_][a-z]+)*$`)
 
@@ -75,7 +78,7 @@ func Normalize(raw string) (string, bool) {
 	if m := gnu.FindStringSubmatch(s); m != nil {
 		return gnuID(m[1], m[2], m[4]), true
 	}
-	if m := bsdHolder.FindStringSubmatch(s); m != nil {
+	if m := bsdHolder.FindStringSubmatch(s); m != nil && !looseVariant.MatchString(s) {
 		return "BSD-" + m[1] + "-Clause", true
 	}
 	if publicDomain.MatchString(s) {

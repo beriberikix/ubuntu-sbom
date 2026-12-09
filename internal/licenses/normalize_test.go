@@ -48,7 +48,7 @@ func TestNormalize(t *testing.T) {
 			t.Errorf("Normalize(%q) = %q, %v; want %q", in, got, ok, want)
 		}
 	}
-	for _, in := range []string{"", "other", "UNKNOWN", "permissive", "Caramel", "BSD", "Hybrid-BSD"} {
+	for _, in := range []string{"", "other", "UNKNOWN", "permissive", "Caramel", "BSD", "Hybrid-BSD", "BSD License", "BSD-2-Clause-alike", "BSD-3-style"} {
 		if got, ok := Normalize(in); ok {
 			t.Errorf("Normalize(%q) = %q; want no confident answer", in, got)
 		}
@@ -79,7 +79,7 @@ func TestInventoryGroupsSpellings(t *testing.T) {
 		return p
 	}
 	a, b, c := mk("a", "Expat"), mk("b", "MIT"), mk("c", "Expat", "MIT/X11", "GPL-2+")
-	s.Artifacts.Packages.Add(a, b, c, mk("d", "Caramel"), mk("e"))
+	s.Artifacts.Packages.Add(a, b, c, mk("d", "Caramel"), mk("e"), mk("f", "sha256:abcd"))
 	if n := NormalizeSBOM(s); n == 0 {
 		t.Fatal("nothing normalised")
 	}
@@ -92,6 +92,9 @@ func TestInventoryGroupsSpellings(t *testing.T) {
 	}
 	if sum.Licenses[0].License != "MIT" || sum.Licenses[0].Packages != 3 || len(sum.Licenses[0].Aliases) != 2 {
 		t.Errorf("MIT entry = %+v", sum.Licenses[0])
+	}
+	if sum.UnidentifiedText != 1 {
+		t.Errorf("unidentified text = %d", sum.UnidentifiedText)
 	}
 	if sum.Unrecognised != 1 || sum.Unlicensed != 1 || sum.ByCategory["permissive"] != 3 || sum.ByCategory["copyleft"] != 1 {
 		t.Errorf("summary = %+v", sum)

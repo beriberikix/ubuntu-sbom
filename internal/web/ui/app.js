@@ -134,7 +134,8 @@ function renderLicenses() {
   $("#l-policy").textContent = (l.policy
     ? `Policy ${l.policy}: ${(l.violations || []).length} packages in violation. `
     : "No policy was evaluated (use --license-policy). ") +
-    `${l.packagesWithoutLicense} packages declare no license; ${unrec} license names were not recognised.`;
+    `${l.packagesWithoutLicense} packages declare no license; ${unrec} license names were not recognised` +
+    (l.packagesWithUnidentifiedText ? `; ${l.packagesWithUnidentifiedText} packages include license text that could not be identified.` : ".");
   const bc = l.packagesByCategory || {};
   $("#l-cats").innerHTML = CATS.filter((c) => bc[c]).map((c) => `<div class="card"><div class="n">${bc[c]}</div><div class="l">packages · ${c}</div></div>`).join("");
   const q = $("#l-q").value.toLowerCase(), cat = $("#l-cat").value, showUnrec = $("#l-unrec").checked;

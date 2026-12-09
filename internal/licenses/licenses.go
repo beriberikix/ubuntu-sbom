@@ -33,12 +33,15 @@ type Violation struct {
 
 // Summary is the license view of an SBOM.
 type Summary struct {
-	Licenses     []Entry        `json:"licenses"`
-	Unlicensed   int            `json:"packagesWithoutLicense"`
-	Unrecognised int            `json:"unrecognisedLicenses"` // distinct license texts that are not SPDX
-	ByCategory   map[string]int `json:"packagesByCategory"`
-	Policy       string         `json:"policy,omitempty"` // path of the policy evaluated
-	Violations   []Violation    `json:"violations,omitempty"`
+	Licenses     []Entry `json:"licenses"`
+	Unlicensed   int     `json:"packagesWithoutLicense"`
+	Unrecognised int     `json:"unrecognisedLicenses"` // distinct license names that are not SPDX
+	// Packages with license text that could not be identified; syft records
+	// such text by its hash (sha256:…), which is not a name worth listing.
+	UnidentifiedText int            `json:"packagesWithUnidentifiedText"`
+	ByCategory       map[string]int `json:"packagesByCategory"`
+	Policy           string         `json:"policy,omitempty"` // path of the policy evaluated
+	Violations       []Violation    `json:"violations,omitempty"`
 }
 
 // Summarise builds the license inventory and, if policyPath is set,
@@ -60,7 +63,13 @@ func Summarise(s *sbom.SBOM, policyPath string) (*Summary, error) {
 		}
 		pkgKey := string(p.ID())
 		cats := map[string]bool{}
+		unidentified := false
 		for _, l := range ls {
+			if l.SPDXExpression == "" && strings.HasPrefix(l.Value, "sha256:") {
+				unidentified = true
+				cats["unknown"] = true
+				continue
+			}
 			for _, id := range components(l) {
 				a := byKey[id]
 				if a == nil {
@@ -84,6 +93,9 @@ func Summarise(s *sbom.SBOM, policyPath string) (*Summary, error) {
 				}
 				cats[a.Category] = true
 			}
+		}
+		if unidentified {
+			out.UnidentifiedText++
 		}
 		for c := range cats {
 			out.ByCategory[c]++

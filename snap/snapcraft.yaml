@@ -1,5 +1,7 @@
 name: ubuntu-sbom
+title: Ubuntu SBOM
 base: core24
+contact: https://github.com/beriberikix/ubuntu-sbom/issues
 adopt-info: ubuntu-sbom
 summary: Software bill of materials for Ubuntu systems, snaps, rocks and charms
 description: |
@@ -66,9 +68,13 @@ parts:
     source: .
     build-snaps:
       - go/1.26/stable
+    build-packages:
+      - git
     build-environment:
       - CGO_ENABLED: "0"
     override-build: |
+      # The part's copy of the source has no .git; ask the project directory.
+      git() { command git -c safe.directory='*' -C "$CRAFT_PROJECT_DIR" "$@"; }
       VERSION="$(git describe --tags --always --dirty 2>/dev/null || echo dev)"
       craftctl set version="$(echo "$VERSION" | sed 's/^v//' | cut -c1-32)"
       go build -trimpath \

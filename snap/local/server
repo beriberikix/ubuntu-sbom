@@ -1,7 +1,7 @@
 #!/bin/sh
 # Background service: rescans this machine periodically and serves the
 # results. Configure with, for example:
-#   sudo snap set ubuntu-sbom serve.listen=127.0.0.1:8099 serve.rescan-every=24h
+#   sudo snap set sbom-scan serve.listen=127.0.0.1:8099 serve.rescan-every=24h
 set -e
 LISTEN="$(snapctl get serve.listen)"
 EVERY="$(snapctl get serve.rescan-every)"

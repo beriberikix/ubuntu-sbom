@@ -10,6 +10,6 @@ if [ -n "$EVERY" ] && ! echo "$EVERY" | grep -Eq '^([0-9]+(h|m|s))+$'; then
 	echo "serve.rescan-every must be a duration such as 24h or 90m" >&2
 	exit 1
 fi
-if snapctl services ubuntu-sbom.server | grep -q ' active'; then
-	snapctl restart ubuntu-sbom.server
+if snapctl services "$SNAP_INSTANCE_NAME.server" | grep -q ' active'; then
+	snapctl restart "$SNAP_INSTANCE_NAME.server"
 fi

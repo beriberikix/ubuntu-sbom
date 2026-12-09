@@ -502,15 +502,16 @@ The snap's background service uses this.
 
 ### Delivery: snap, binaries, GitHub Action
 
-- **Snap** ([`snap/snapcraft.yaml`](../snap/snapcraft.yaml)): strictly
-  confined, so it installs on Ubuntu Core.
+- **Snap** ([`snap/snapcraft.yaml`](../snap/snapcraft.yaml)): published
+  as `sbom-scan`, because the store reserves names containing "ubuntu". It is
+  strictly confined, so it installs on Ubuntu Core.
   - **Plugs:**
     - `system-backup`: read-only access to the host filesystem through
       hostfs. Must be connected manually.
     - `home` and `removable-media`: for artifacts and output directories.
     - `network`: for database updates.
     - `network-bind`: for `serve`.
-  - **Background service:** `ubuntu-sbom.server` is installed disabled. Once
+  - **Background service:** `sbom-scan.server` is installed disabled. Once
     enabled, it rescans daily and serves on localhost.
   - **Configure hook:** validates `serve.listen` and `serve.rescan-every`,
     and restarts the service when they change.

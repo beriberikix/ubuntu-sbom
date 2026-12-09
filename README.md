@@ -53,19 +53,24 @@ There are three ways to use it.
 
 | | For | Start with |
 |---|---|---|
-| [On a machine](#on-a-machine) | Administrators who want to know what they are running | `sudo snap install ubuntu-sbom` |
+| [On a machine](#on-a-machine) | Administrators who want to know what they are running | `sudo snap install sbom-scan` |
 | [In CI](#in-ci) | Projects that build snaps, rocks, charms or debs | `uses: beriberikix/ubuntu-sbom@v1` |
 | [For estate reporting](#for-estate-reporting) | Services that collect SBOMs from many machines and builds | the report bundle format |
 
 ## On a machine
 
 ```sh
-sudo snap install ubuntu-sbom
-sudo snap connect ubuntu-sbom:system-backup   # read access to the host filesystem
+sudo snap install sbom-scan
+sudo snap connect sbom-scan:system-backup   # read access to the host filesystem
 
-sudo ubuntu-sbom          # scan and print a summary
-sudo ubuntu-sbom serve    # scan and browse at http://localhost:8099
+sudo sbom-scan          # scan and print a summary
+sudo sbom-scan serve    # scan and browse at http://localhost:8099
 ```
+
+The snap is called `sbom-scan`, because the Snap Store reserves names
+containing "ubuntu". Its command is `sbom-scan`. The release binaries and
+the GitHub Action keep the name `ubuntu-sbom`. The examples below use
+`ubuntu-sbom`: with the snap, type `sbom-scan` instead.
 
 Running as root gives the most complete inventory, because some package data
 and snap store metadata (snap IDs, tracked channels) are root-only.
@@ -78,8 +83,8 @@ To keep an always-current view, enable the background service. It rescans
 daily and listens on localhost only:
 
 ```sh
-sudo snap start --enable ubuntu-sbom.server
-sudo snap set ubuntu-sbom serve.rescan-every=12h   # optional
+sudo snap start --enable sbom-scan.server
+sudo snap set sbom-scan serve.rescan-every=12h   # optional
 ```
 
 On a headless Ubuntu Core device, reach the page through an SSH tunnel
@@ -88,7 +93,7 @@ network, set `serve.listen=0.0.0.0:8099`. The page has no authentication.
 
 Ubuntu Core does not connect the `home` interface automatically. Reports go
 to the snap's own directory unless you pass `-o`; to write them to your home
-directory, `sudo snap connect ubuntu-sbom:home`. Tested on Ubuntu Core 20, 24
+directory, `sudo snap connect sbom-scan:home`. Tested on Ubuntu Core 20, 24
 and 26.
 
 ### Options

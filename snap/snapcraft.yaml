@@ -1,29 +1,30 @@
-name: ubuntu-sbom
-title: Ubuntu SBOM
+name: sbom-scan
+title: sbom-scan
 base: core24
 contact: https://github.com/beriberikix/ubuntu-sbom/issues
 adopt-info: ubuntu-sbom
 summary: Software bill of materials for Ubuntu systems, snaps, rocks and charms
 description: |
-  ubuntu-sbom inventories everything installed on an Ubuntu Core, Desktop or
-  Server machine — debs, snaps and the packages inside them, language
-  packages and binaries — and reports known vulnerabilities and licenses.
+  sbom-scan (ubuntu-sbom) inventories everything installed on an Ubuntu
+  Core, Desktop or Server machine — debs, snaps and the packages inside
+  them, language packages and binaries — and reports known vulnerabilities
+  and licenses.
 
-  Run `ubuntu-sbom` to scan this machine, or `ubuntu-sbom serve` to browse
+  Run `sbom-scan` to scan this machine, or `sbom-scan serve` to browse
   the results at http://localhost:8099. It works out what kind of system it
   is on, which Ubuntu release each snap is built from, and whether Ubuntu Pro
   security fixes apply, without any configuration.
 
-  It can also describe build artifacts: `ubuntu-sbom my-app_1.0_amd64.snap`
+  It can also describe build artifacts: `sbom-scan my-app_1.0_amd64.snap`
   (or a .rock, .charm or .deb). Reports are written as SPDX and CycloneDX,
   plus a summary suitable for estate-wide reporting.
 
   To read the host filesystem, connect the system-backup interface:
-    sudo snap connect ubuntu-sbom:system-backup
+    sudo snap connect sbom-scan:system-backup
 
   For a background service that rescans daily and serves the results on
   localhost:
-    sudo snap start --enable ubuntu-sbom.server
+    sudo snap start --enable sbom-scan.server
 grade: stable
 confinement: strict
 license: Apache-2.0
@@ -40,7 +41,7 @@ platforms:
   s390x:
 
 apps:
-  ubuntu-sbom:
+  sbom-scan:
     command: bin/ubuntu-sbom
     plugs:
       - home
@@ -54,7 +55,7 @@ apps:
   server:
     command: bin/server
     daemon: simple
-    install-mode: disable # opt in with: sudo snap start --enable ubuntu-sbom.server
+    install-mode: disable # opt in with: sudo snap start --enable sbom-scan.server
     restart-condition: on-failure
     restart-delay: 30s
     plugs:

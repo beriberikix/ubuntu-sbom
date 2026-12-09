@@ -23,7 +23,7 @@ func Dependency(module string) string {
 	for _, d := range info.Deps {
 		if d.Path == module {
 			if d.Replace != nil {
-				if d.Replace.Version == "" { // a local, patched copy (see third_party/)
+				if d.Replace.Version == "" || d.Replace.Version == "(devel)" { // a local, patched copy (see third_party/)
 					return d.Version + "+patched"
 				}
 				return d.Replace.Version

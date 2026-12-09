@@ -272,6 +272,10 @@ built without changing the tool.
 
 ## Building from source
 
+For how ubuntu-sbom is put together (the pipeline, the libraries it embeds,
+and the Ubuntu-specific logic it adds), see
+[docs/architecture.md](docs/architecture.md).
+
 ```sh
 go build ./cmd/ubuntu-sbom          # binary
 snapcraft pack                      # snap

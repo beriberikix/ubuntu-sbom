@@ -97,6 +97,7 @@ func run(ctx context.Context, o runOptions) (*runResult, error) {
 		return nil, fmt.Errorf("license evaluation: %w", err)
 	}
 
+	scan.StripSymbols(res.SBOM)
 	r := report.New(res, v, l)
 	dir := o.OutputDir
 	if dir == "" {

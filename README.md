@@ -38,6 +38,13 @@ It needs no configuration. It works out:
   Package URLs record this (`distro=ubuntu-22.04`), so it survives in the SBOM.
 - **Whether Ubuntu Pro applies.** On machines with ESM enabled, fixes from
   `esm-infra`/`esm-apps` count as available.
+- **Whether a Go binary contains the vulnerable code.** A Go advisory is
+  reported only if the binary has the vulnerable functions compiled in, as
+  `govulncheck` does for binaries, or if that cannot be told (no symbol
+  information). Advisories for other operating systems (Windows-only bugs in
+  the standard library, say) are left out, and listed as ignored in
+  `vulnerabilities.json` with the reason. `ubuntu-sbom db update` fetches the
+  platform data from vuln.go.dev along with the vulnerability database.
 - **What a file is.** `ubuntu-sbom my-app_1.0_amd64.snap` unpacks and
   describes the snap; `.rock`, `.charm`, `.deb`, a primed snap directory, a
   mounted root filesystem and container image references work the same way.

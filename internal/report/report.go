@@ -204,6 +204,9 @@ func New(res *scan.Result, v *vuln.Result, l *licenses.Summary) *Report {
 	seen := map[string]bool{}
 	if v != nil {
 		r.Summary.Vulnerabilities = v.Counts()
+		if v.OtherOS > 0 {
+			r.Notes = append(r.Notes, fmt.Sprintf("%d Go findings left out: their advisories affect only other operating systems (mostly Windows); vulnerabilities.json lists them as ignored, with the reason", v.OtherOS))
+		}
 		r.Summary.Findings = len(v.Findings)
 		r.Summary.Fixable = v.Fixable()
 		r.Summary.FixableBy = v.FixableBy()

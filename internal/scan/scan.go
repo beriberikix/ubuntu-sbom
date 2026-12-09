@@ -164,11 +164,35 @@ func baseConfig(sel cataloging.SelectionRequest, heuristics bool) *syft.CreateSB
 		// detection (which drops binaries already owned by a deb) stays on.
 		WithRelationshipsConfig(cataloging.DefaultRelationshipsConfig().WithPackageFileOwnership(false)).
 		WithoutFiles()
+	// Record the functions compiled into Go binaries, so a Go advisory is
+	// matched only where the vulnerable function is present (grype's
+	// symbol-scoped matching, as govulncheck does for binaries). They are
+	// dropped again before the SBOM is written: see StripSymbols.
+	pc := pkgcataloging.DefaultConfig()
+	pc.Golang = pc.Golang.WithCaptureSymbols(cataloging.SymbolScopeAll)
+	cfg = cfg.WithPackagesConfig(pc)
 	refs := []pkgcataloging.CatalogerReference{pkgcataloging.NewAlwaysEnabledCatalogerReference(NewChiselCataloger())}
 	if heuristics {
 		refs = append(refs, pkgcataloging.NewAlwaysEnabledCatalogerReference(NewDebDocCataloger()))
 	}
 	return cfg.WithCatalogers(refs...)
+}
+
+// StripSymbols removes the Go symbol lists captured for matching: thousands
+// of names per binary, which do not belong in an SBOM.
+func StripSymbols(s *sbom.SBOM) {
+	for _, p := range s.Artifacts.Packages.Sorted(pkg.GoModulePkg) {
+		m, ok := p.Metadata.(pkg.GolangBinaryBuildinfoEntry)
+		if !ok || m.Symbols == nil {
+			continue
+		}
+		m.Symbols = nil
+		id := p.ID()
+		p.Metadata = m
+		s.Artifacts.Packages.Delete(id)
+		p.OverrideID(id)
+		s.Artifacts.Packages.Add(p)
+	}
 }
 
 // systemConfig looks for installed software only: lockfiles and manifests in

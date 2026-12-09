@@ -23,6 +23,7 @@ import (
 	v6dist "github.com/anchore/grype/grype/db/v6/distribution"
 	v6inst "github.com/anchore/grype/grype/db/v6/installation"
 	"github.com/anchore/grype/grype/distro"
+	"github.com/anchore/grype/grype/match"
 	"github.com/anchore/grype/grype/matcher"
 	grypePkg "github.com/anchore/grype/grype/pkg"
 	"github.com/anchore/grype/grype/presenter/json"
@@ -94,6 +95,10 @@ type Result struct {
 	Findings []Finding `json:"findings"`
 	DB       DBStatus  `json:"db"`
 	ESM      bool      `json:"esmConsidered"`
+	// OtherOS counts Go findings left out because the advisory affects
+	// only other operating systems (Windows-only, say); vulnerabilities.json
+	// lists them as ignored matches with the reason.
+	OtherOS int `json:"otherOSIgnored,omitempty"`
 	// document is the full matcher output, kept for JSON and SARIF export.
 	document models.Document
 	result   *scan.Result
@@ -146,6 +151,9 @@ func UpdateDB(opts Options) (bool, DBStatus, error) {
 		return false, DBStatus{}, err
 	}
 	updated, err := c.Update()
+	if err == nil {
+		refreshGoPlatforms(inst.DBRootDir)
+	}
 	st := c.Status()
 	return updated, DBStatus{Built: st.Built, SchemaVersion: st.SchemaVersion, Source: st.From}, err
 }
@@ -218,6 +226,9 @@ func Match(ctx context.Context, res *scan.Result, opts Options) (*Result, error)
 	if err != nil {
 		return nil, err
 	}
+	kept, otherOS := dropOtherPlatforms(matches.Sorted(), loadGoPlatforms(inst.DBRootDir, opts.Offline))
+	*matches = match.NewMatches(kept...)
+	ignored = append(ignored, otherOS...)
 
 	flat := grypePkg.FromPtrs(pkgs)
 	doc, err := models.NewDocument(id(), flat, pkgCtx, *matches, ignored, provider, nil, status, models.SortByRisk, true, nil)
@@ -228,6 +239,7 @@ func Match(ctx context.Context, res *scan.Result, opts Options) (*Result, error)
 	out := &Result{
 		DB:       DBStatus{Built: status.Built, SchemaVersion: status.SchemaVersion, Source: status.From},
 		ESM:      esm,
+		OtherOS:  len(otherOS),
 		document: doc,
 		result:   res,
 	}

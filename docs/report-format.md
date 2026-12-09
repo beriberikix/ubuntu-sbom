@@ -37,7 +37,7 @@ ubuntu-sbom.
 | `provenance` | object, optional | Present when run in CI. See below |
 | `summary` | object | `packages`, `packagesByType`, `installedDebs` (debs in the system's or image's own dpkg database: the same list as `apt list --installed`), `snapDebs` (debs staged inside snaps), `snaps`, `vulnerabilities` (distinct vulnerabilities per severity; absent if not checked), `vulnerabilityFindings` (vulnerability/package pairs), `fixable` (distinct vulnerabilities with a fix available), `fixableBy` (that number split by who can act: `os` for Ubuntu packages, `snaps` for software inside snaps, `other`), `inactiveKernelFindings` (findings only in installed kernels that are not running), `distinctLicenses` (recognised SPDX licenses) |
 | `snaps` | array, optional | Every snap in the subject, with `packages` and distinct `vulnerabilities` counts attributed to it |
-| `vulnerabilities` | object, optional | `db` (`built`, `schemaVersion`), `esmConsidered`, and `findings` |
+| `vulnerabilities` | object, optional | `db` (`built`, `schemaVersion`), `esmConsidered`, `otherOSIgnored` (Go findings left out because the advisory affects only other operating systems), and `findings` |
 | `licenses` | object | `licenses` (inventory, see below), `packagesWithoutLicense`, `unrecognisedLicenses`, `packagesWithUnidentifiedText` (license text found but not identified), `packagesByCategory`, and with a policy `policy` and `violations` |
 | `packages` | array | A compact package index. See below |
 | `files` | array | `path`, `format` and `sha256` of every other file in the bundle |

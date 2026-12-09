@@ -1,0 +1,9 @@
+/ubuntu-sbom
+/dist/
+/ubuntu-sbom-*/
+*.snap
+*.rock
+*.charm
+/parts/
+/stage/
+/prime/

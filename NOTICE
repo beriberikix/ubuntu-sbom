@@ -1,0 +1,12 @@
+ubuntu-sbom
+Copyright 2026 The ubuntu-sbom authors
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product includes software developed by Anchore, Inc.:
+  - Syft   https://github.com/anchore/syft   (Apache-2.0)
+  - Grype  https://github.com/anchore/grype  (Apache-2.0)
+  - Grant  https://github.com/anchore/grant  (Apache-2.0)
+
+third_party/grant is a copy of Grant v0.8.0 with one import removed; see
+third_party/update-grant.sh. Its license is in third_party/grant/LICENSE.

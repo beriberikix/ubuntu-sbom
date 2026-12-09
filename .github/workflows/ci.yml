@@ -1,0 +1,51 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+      - run: go test ./...
+      - run: CGO_ENABLED=0 go build -o ubuntu-sbom ./cmd/ubuntu-sbom
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ubuntu-sbom-binary
+          path: ubuntu-sbom
+
+  snap:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # version from git describe
+      - uses: canonical/action-build@v1
+        id: build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snap
+          path: ${{ steps.build.outputs.snap }}
+
+      # Dogfood: describe the snap we just built, with the binary from this commit.
+      - uses: actions/download-artifact@v4
+        with:
+          name: ubuntu-sbom-binary
+          path: bin
+      - run: chmod +x bin/ubuntu-sbom && echo "$PWD/bin" >> "$GITHUB_PATH"
+      - uses: ./
+        with:
+          version: path
+          target: ${{ steps.build.outputs.snap }}
+          fail-on: critical
+          only-fixed: true

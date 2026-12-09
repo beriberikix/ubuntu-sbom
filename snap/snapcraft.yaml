@@ -1,0 +1,98 @@
+name: ubuntu-sbom
+base: core24
+adopt-info: ubuntu-sbom
+summary: Software bill of materials for Ubuntu systems, snaps, rocks and charms
+description: |
+  ubuntu-sbom inventories everything installed on an Ubuntu Core, Desktop or
+  Server machine — debs, snaps and the packages inside them, language
+  packages and binaries — and reports known vulnerabilities and licenses.
+
+  Run `ubuntu-sbom` to scan this machine, or `ubuntu-sbom serve` to browse
+  the results at http://localhost:8099. It works out what kind of system it
+  is on, which Ubuntu release each snap is built from, and whether Ubuntu Pro
+  security fixes apply, without any configuration.
+
+  It can also describe build artifacts: `ubuntu-sbom my-app_1.0_amd64.snap`
+  (or a .rock, .charm or .deb). Reports are written as SPDX and CycloneDX,
+  plus a summary suitable for estate-wide reporting.
+
+  To read the host filesystem, connect the system-backup interface:
+    sudo snap connect ubuntu-sbom:system-backup
+
+  For a background service that rescans daily and serves the results on
+  localhost:
+    sudo snap start --enable ubuntu-sbom.server
+grade: stable
+confinement: strict
+license: Apache-2.0
+website: https://github.com/beriberikix/ubuntu-sbom
+source-code: https://github.com/beriberikix/ubuntu-sbom
+issues: https://github.com/beriberikix/ubuntu-sbom/issues
+
+platforms:
+  amd64:
+  arm64:
+  armhf:
+  ppc64el:
+  riscv64:
+  s390x:
+
+apps:
+  ubuntu-sbom:
+    command: bin/ubuntu-sbom
+    plugs:
+      - home
+      - removable-media # scanning artifacts and mounted images on external media
+      - network # vulnerability database updates
+      - network-bind # serve
+      - system-backup # read-only access to the host filesystem at /var/lib/snapd/hostfs
+    environment:
+      PATH: $SNAP/usr/bin:$SNAP/bin:$PATH
+
+  server:
+    command: bin/server
+    daemon: simple
+    install-mode: disable # opt in with: sudo snap start --enable ubuntu-sbom.server
+    restart-condition: on-failure
+    restart-delay: 30s
+    plugs:
+      - network
+      - network-bind
+      - system-backup
+
+parts:
+  ubuntu-sbom:
+    plugin: go
+    source: .
+    build-snaps:
+      - go/1.26/stable
+    build-environment:
+      - CGO_ENABLED: "0"
+    override-build: |
+      VERSION="$(git describe --tags --always --dirty 2>/dev/null || echo dev)"
+      craftctl set version="$(echo "$VERSION" | sed 's/^v//' | cut -c1-32)"
+      go build -trimpath \
+        -ldflags "-s -w \
+          -X github.com/beriberikix/ubuntu-sbom/internal/version.Version=${VERSION} \
+          -X github.com/beriberikix/ubuntu-sbom/internal/version.Commit=$(git rev-parse --short HEAD 2>/dev/null) \
+          -X github.com/beriberikix/ubuntu-sbom/internal/version.Date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+        -o "$CRAFT_PART_INSTALL/bin/ubuntu-sbom" ./cmd/ubuntu-sbom
+
+  unpack-tools:
+    # unsquashfs, for scanning .snap files
+    plugin: nil
+    stage-packages:
+      - squashfs-tools
+    prime:
+      - usr/bin/unsquashfs
+      - usr/lib/*/liblz4.so*
+      - usr/lib/*/liblzo2.so*
+      - usr/lib/*/libzstd.so*
+      - usr/lib/*/liblzma.so*
+      - usr/share/doc/squashfs-tools
+
+  local:
+    plugin: dump
+    source: snap/local
+    organize:
+      server: bin/server

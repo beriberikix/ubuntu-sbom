@@ -1,0 +1,150 @@
+name: ubuntu-sbom
+description: Generate an SBOM for a snap, rock, charm, deb or directory, check it for vulnerabilities and licenses, and publish the report.
+author: beriberikix
+branding:
+  icon: list
+  color: orange
+
+inputs:
+  target:
+    description: >
+      What to describe: a .snap, .rock, .charm or .deb file, or a directory.
+      Pass the output of canonical/action-build or a craft-actions pack step.
+      When empty, the single .snap/.rock/.charm in the workspace is used,
+      otherwise the workspace directory itself.
+    required: false
+    default: ""
+  fail-on:
+    description: Fail the step if a vulnerability at or above this severity is found (negligible, low, medium, high, critical). Empty never fails.
+    required: false
+    default: ""
+  only-fixed:
+    description: With fail-on, only count vulnerabilities that have a fix available.
+    required: false
+    default: "false"
+  license-policy:
+    description: Path to a license allow-list policy file. Packages that violate it fail the step.
+    required: false
+    default: ""
+  formats:
+    description: SBOM formats to write (comma separated) — spdx, cyclonedx, syft.
+    required: false
+    default: spdx,cyclonedx
+  sarif:
+    description: Also write vulnerabilities as SARIF (output `sarif`) for upload to code scanning.
+    required: false
+    default: "false"
+  output-dir:
+    description: Where to write the report bundle.
+    required: false
+    default: ubuntu-sbom
+  upload-artifact:
+    description: Upload the report bundle as a workflow artifact.
+    required: false
+    default: "true"
+  version:
+    description: ubuntu-sbom release to use, e.g. v0.1.0, "latest", or "path" to use an ubuntu-sbom already on PATH.
+    required: false
+    default: latest
+
+outputs:
+  report-dir:
+    description: Directory containing the report bundle.
+    value: ${{ steps.scan.outputs.report-dir }}
+  report:
+    description: Path to report.json.
+    value: ${{ steps.scan.outputs.report }}
+  spdx:
+    description: Path to the SPDX SBOM, if written.
+    value: ${{ steps.scan.outputs.spdx }}
+  cyclonedx:
+    description: Path to the CycloneDX SBOM, if written.
+    value: ${{ steps.scan.outputs.cyclonedx }}
+  sarif:
+    description: Path to the SARIF file, if requested.
+    value: ${{ steps.scan.outputs.sarif }}
+  critical:
+    description: Number of critical vulnerabilities.
+    value: ${{ steps.scan.outputs.critical }}
+  high:
+    description: Number of high vulnerabilities.
+    value: ${{ steps.scan.outputs.high }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install ubuntu-sbom
+      id: install
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        GH_TOKEN: ${{ github.token }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        if [ "$VERSION" = "path" ]; then
+          ubuntu-sbom version
+        else
+          "$ACTION_PATH/scripts/install.sh" "$VERSION" "$RUNNER_TEMP/ubuntu-sbom-bin"
+          echo "$RUNNER_TEMP/ubuntu-sbom-bin" >> "$GITHUB_PATH"
+        fi
+        echo "db-key=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
+    - name: Cache vulnerability database
+      uses: actions/cache@v4
+      with:
+        path: ${{ runner.temp }}/ubuntu-sbom-db
+        key: ubuntu-sbom-db-${{ runner.os }}-${{ steps.install.outputs.db-key }}
+        restore-keys: ubuntu-sbom-db-${{ runner.os }}-
+
+    - name: Generate SBOM
+      id: scan
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+        FAIL_ON: ${{ inputs.fail-on }}
+        ONLY_FIXED: ${{ inputs.only-fixed }}
+        LICENSE_POLICY: ${{ inputs.license-policy }}
+        FORMATS: ${{ inputs.formats }}
+        SARIF: ${{ inputs.sarif }}
+        OUTPUT_DIR: ${{ inputs.output-dir }}
+        UBUNTU_SBOM_DB_DIR: ${{ runner.temp }}/ubuntu-sbom-db
+      run: |
+        set -euo pipefail
+        if [ -z "$TARGET" ]; then
+          shopt -s nullglob
+          found=( *.snap *.rock *.charm )
+          if [ "${#found[@]}" -eq 1 ]; then TARGET="${found[0]}"; else TARGET="."; fi
+          echo "Scanning $TARGET"
+        fi
+        case "$TARGET" in
+          *.snap)
+            if ! command -v unsquashfs >/dev/null; then
+              sudo apt-get install -y -qq squashfs-tools >/dev/null
+            fi ;;
+        esac
+        args=( scan "$TARGET" --output "$OUTPUT_DIR" --format "$FORMATS" )
+        [ -n "$FAIL_ON" ] && args+=( --fail-on "$FAIL_ON" )
+        [ "$ONLY_FIXED" = "true" ] && args+=( --only-fixed )
+        [ -n "$LICENSE_POLICY" ] && args+=( --license-policy "$LICENSE_POLICY" )
+        [ "$SARIF" = "true" ] && args+=( --sarif "$OUTPUT_DIR.sarif" )
+        status=0
+        ubuntu-sbom "${args[@]}" || status=$?
+        echo "status=$status" >> "$GITHUB_OUTPUT"
+        # 2 means "policy failed": publish the report first, fail afterwards.
+        if [ "$status" -ne 0 ] && [ "$status" -ne 2 ]; then exit "$status"; fi
+
+    - name: Upload report
+      if: ${{ always() && inputs.upload-artifact == 'true' && steps.scan.outputs.report-dir != '' }}
+      uses: actions/upload-artifact@v4
+      with:
+        name: ubuntu-sbom-${{ github.job }}-${{ strategy.job-index || 0 }}
+        path: |
+          ${{ steps.scan.outputs.report-dir }}
+          ${{ steps.scan.outputs.sarif }}
+
+    - name: Apply policy
+      if: ${{ steps.scan.outputs.status == '2' }}
+      shell: bash
+      run: |
+        echo "::error title=ubuntu-sbom::Policy check failed. See the job summary and the uploaded report."
+        exit 1

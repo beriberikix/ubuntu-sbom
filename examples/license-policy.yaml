@@ -1,0 +1,36 @@
+# Example license policy for `ubuntu-sbom --license-policy` and the
+# `license-policy` action input. Packages whose licenses are not allowed
+# here fail the run (exit status 2).
+#
+# Entries are SPDX license identifiers or glob patterns. SPDX expressions in
+# packages are evaluated properly: "MIT OR GPL-3.0" passes if MIT is allowed,
+# and "GPL-2.0-or-later" is satisfied by allowing GPL-2.0-only or later.
+allow:
+  - MIT
+  - MIT-*
+  - ISC
+  - Apache-2.0
+  - BSD-*
+  - 0BSD
+  - Zlib
+  - PSF-2.0
+  - Python-2.0
+  - MPL-2.0
+  - LGPL-*
+  - GPL-2.0-only
+  - GPL-2.0-or-later
+  - GPL-3.0-only
+  - GPL-3.0-or-later
+  - public-domain
+  - CC0-1.0
+  - Unlicense
+
+# Package names (globs) that are not checked at all, e.g. your own code.
+ignore-packages: []
+
+# Fail packages that have no license information. Off by default: many
+# binaries and some debs do not declare one.
+require-license: false
+
+# Fail licenses that are not valid SPDX identifiers.
+require-known-license: false

@@ -1,0 +1,33 @@
+version: 2
+project_name: ubuntu-sbom
+
+builds:
+  - id: ubuntu-sbom
+    main: ./cmd/ubuntu-sbom
+    env: [CGO_ENABLED=0]
+    flags: [-trimpath]
+    ldflags:
+      - -s -w
+      - -X github.com/beriberikix/ubuntu-sbom/internal/version.Version={{.Version}}
+      - -X github.com/beriberikix/ubuntu-sbom/internal/version.Commit={{.ShortCommit}}
+      - -X github.com/beriberikix/ubuntu-sbom/internal/version.Date={{.Date}}
+    goos: [linux]
+    goarch: [amd64, arm64, arm, riscv64, s390x, ppc64le]
+    goarm: ["7"]
+
+archives:
+  - formats: [tar.gz]
+    # Debian architecture names, matching scripts/install.sh
+    name_template: >-
+      {{ .ProjectName }}_linux_
+      {{- if eq .Arch "arm" }}armhf
+      {{- else if eq .Arch "ppc64le" }}ppc64el
+      {{- else }}{{ .Arch }}{{ end }}
+    files: [LICENSE, NOTICE, README.md]
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+changelog:
+  use: github-native

@@ -168,7 +168,7 @@ func Match(ctx context.Context, res *scan.Result, opts Options) (*Result, error)
 	}
 	provider, status, err := grype.LoadVulnerabilityDB(dist, inst, !opts.Offline)
 	if err != nil {
-		return nil, fmt.Errorf("loading vulnerability database (run `ubuntu-sbom db update`, or check network access): %w", err)
+		return nil, fmt.Errorf("loading vulnerability database (run `%s db update`, or check network access): %w", version.Command(), err)
 	}
 	defer provider.Close()
 

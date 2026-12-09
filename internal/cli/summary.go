@@ -10,6 +10,7 @@ import (
 
 	"github.com/beriberikix/ubuntu-sbom/internal/platform"
 	"github.com/beriberikix/ubuntu-sbom/internal/report"
+	"github.com/beriberikix/ubuntu-sbom/internal/version"
 	"github.com/beriberikix/ubuntu-sbom/internal/vuln"
 )
 
@@ -94,7 +95,7 @@ func printSummary(w io.Writer, res *runResult, failOn string, onlyFixed bool) {
 			fmt.Fprintf(w, "\n  Most important (%d high or critical, grouped by source package):\n", len(top))
 			for i, is := range top {
 				if i == 10 {
-					fmt.Fprintf(w, "    … see vulnerabilities in the report, or run ubuntu-sbom serve\n")
+					fmt.Fprintf(w, "    … see vulnerabilities in the report, or run %s serve\n", version.Command())
 					break
 				}
 				fmt.Fprintf(w, "    %-9s %-20s %s\n", is.Severity, is.ID, issueLine(is))
@@ -116,7 +117,7 @@ func printSummary(w io.Writer, res *runResult, failOn string, onlyFixed bool) {
 	}
 	fmt.Fprintf(w, "\n  Report written to %s\n", res.Dir)
 	if r.Provenance == nil {
-		fmt.Fprintf(w, "  Browse it with:   ubuntu-sbom serve --report %s\n", res.Dir)
+		fmt.Fprintf(w, "  Browse it with:   %s serve --report %s\n", version.Command(), res.Dir)
 	}
 	fmt.Fprintln(w)
 }

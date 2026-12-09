@@ -44,7 +44,7 @@ func newRoot() *cobra.Command {
 	var quiet, debug bool
 	scan := newScanCmd()
 	root := &cobra.Command{
-		Use:   "ubuntu-sbom [TARGET]",
+		Use:   version.Command() + " [TARGET]",
 		Short: "Software bill of materials for Ubuntu systems, snaps, rocks and charms",
 		Long: `ubuntu-sbom inventories the software on an Ubuntu Core, Desktop or Server system,
 or in a snap, rock, charm or deb, and reports known vulnerabilities and licenses.
@@ -52,10 +52,10 @@ or in a snap, rock, charm or deb, and reports known vulnerabilities and licenses
 Run with no arguments to scan this machine. Everything is detected
 automatically: the kind of system, the installed snaps and the Ubuntu
 release each of them is built on, and whether Ubuntu Pro fixes apply.`,
-		Example: `  ubuntu-sbom                      # scan this machine
+		Example: strings.ReplaceAll(`  ubuntu-sbom                      # scan this machine
   ubuntu-sbom serve                # scan and browse results at http://localhost:8099
   ubuntu-sbom ./my-app_1.0_amd64.snap
-  ubuntu-sbom ./my-rock_1.0_amd64.rock --fail-on high`,
+  ubuntu-sbom ./my-rock_1.0_amd64.rock --fail-on high`, "ubuntu-sbom", version.Command()),
 		Args:          cobra.MaximumNArgs(1),
 		SilenceUsage:  true,
 		SilenceErrors: true,

@@ -48,7 +48,7 @@ func TestNormalize(t *testing.T) {
 			t.Errorf("Normalize(%q) = %q, %v; want %q", in, got, ok, want)
 		}
 	}
-	for _, in := range []string{"", "other", "UNKNOWN", "permissive", "Caramel", "BSD", "Hybrid-BSD", "BSD License", "BSD-2-Clause-alike", "BSD-3-style"} {
+	for _, in := range []string{"", "other", "UNKNOWN", "permissive", "Caramel", "BSD", "Hybrid-BSD", "BSD License", "BSD-2-Clause-alike", "BSD-3-style", "BSD-2-Clause-Mark-Modifications"} {
 		if got, ok := Normalize(in); ok {
 			t.Errorf("Normalize(%q) = %q; want no confident answer", in, got)
 		}

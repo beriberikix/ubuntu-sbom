@@ -57,7 +57,7 @@ var gnu = regexp.MustCompile(`(?i)^(a?gpl|lgpl|gfdl|gfdl-niv)[ -]?v?(\d(?:\.\d)?
 var bsdHolder = regexp.MustCompile(`(?i)^bsd[-_ ]?([234])(?:[-_ ]?clause)?[-_ ].+$`)
 
 // "BSD-2-Clause-alike", "BSD-3-style-modified": not the license itself.
-var looseVariant = regexp.MustCompile(`(?i)(alike|like|style|variant|modified|similar)`)
+var looseVariant = regexp.MustCompile(`(?i)(alike|like|style|variant|modif|similar|except)`)
 
 // Public domain is a statement, not a license; it gets a stable reference.
 var publicDomain = regexp.MustCompile(`(?i)^([a-z]+[-_])*(pd|public[- _]domain)([-_][a-z]+)*$`)

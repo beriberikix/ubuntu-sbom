@@ -32,6 +32,7 @@ type runOptions struct {
 	IncludeHome   bool
 	SkipSnaps     bool
 	Exclude       []string
+	Release       string // Ubuntu release an artifact targets ("" = work it out)
 }
 
 type runResult struct {
@@ -66,7 +67,13 @@ func run(ctx context.Context, o runOptions) (*runResult, error) {
 	}
 
 	start := time.Now()
-	res, err := scan.Run(ctx, t, scan.Options{Host: host, IncludeHome: o.IncludeHome, SkipSnaps: o.SkipSnaps, Exclude: o.Exclude})
+	so := scan.Options{Host: host, IncludeHome: o.IncludeHome, SkipSnaps: o.SkipSnaps, Exclude: o.Exclude, Release: o.Release}
+	if report.DetectProvenance() != nil {
+		// In CI, an artifact was most likely built for the release of the
+		// machine building it. Used only when nothing better is known.
+		so.BuildRelease = platform.LocalRelease()
+	}
+	res, err := scan.Run(ctx, t, so)
 	if err != nil {
 		return nil, fmt.Errorf("scan failed: %w", err)
 	}

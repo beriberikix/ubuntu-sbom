@@ -46,16 +46,21 @@ type Subject struct {
 	Base          string            `json:"base,omitempty"`
 	Architectures []string          `json:"architectures,omitempty"`
 	Digests       map[string]string `json:"digests,omitempty"` // algorithm -> hex
-	Input         string            `json:"input,omitempty"`   // what the user passed, as given
+	// Release is the Ubuntu release an artifact targets, and ReleaseFrom how
+	// that was decided: "option" (--release), "version" (the deb's version
+	// string), "base" (a snap's base) or "build-environment" (the CI machine).
+	Release     string `json:"release,omitempty"`
+	ReleaseFrom string `json:"releaseFrom,omitempty"`
+	Input       string `json:"input,omitempty"` // what the user passed, as given
 }
 
 // Target is a prepared, scannable input.
 type Target struct {
 	Subject Subject
-	// Path is a directory to scan (for system, snap, charm, directory).
+	// Path is a directory to scan (for system, snap, charm, deb, directory).
 	Path string
 	// SourceInput is passed to the scanning engine for archive and image
-	// inputs that it reads natively (rock, deb, image).
+	// inputs that it reads natively (rock, image).
 	SourceInput string
 	cleanup     func()
 }
@@ -123,9 +128,7 @@ func Prepare(input, workDir string) (*Target, error) {
 		t.Subject.Name, t.Subject.Version, t.Subject.Architectures = nameFromFilename(input)
 		t.Subject.Digests, err = digests(input, false)
 	case Deb:
-		t.SourceInput = input
-		t.Subject.Name, t.Subject.Version, t.Subject.Architectures = nameFromFilename(input)
-		t.Subject.Digests, err = digests(input, false)
+		err = t.prepareDeb(input, workDir)
 	case Directory:
 		t.Path = input
 		t.Subject.Name = filepath.Base(absOrSame(input))

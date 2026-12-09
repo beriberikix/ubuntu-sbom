@@ -53,6 +53,7 @@ ubuntu-sbom.
 | `base` | Snap base, e.g. `core24` |
 | `architectures` | Debian architecture names |
 | `digests` | Map of algorithm to hex. Snap files carry `sha256`, `sha3-384` (hex), and `snap-sha3-384`: the same digest in the Snap Store's encoding (unpadded base64url), as it appears in snap-revision assertions. Other files carry `sha256`. Images carry `oci-manifest-sha256` |
+| `release`, `releaseFrom` | For artifacts: the Ubuntu release the artifact targets (e.g. `24.04`), and how that was decided: `option` (`--release`), `version` (a deb's version string, e.g. `1.2-1~24.04.1` or `0ubuntu0.22.04.1`), `base` (a snap's base), `contents` (the artifact's own `os-release`) or `build-environment` (the release of the CI machine, used only for debs whose version names none). Absent when unknown; Ubuntu security data is then not used for the artifact's debs |
 | `input` | The argument as given |
 
 **Recommended identity keys.** For artifacts, use `subject.digests`. For

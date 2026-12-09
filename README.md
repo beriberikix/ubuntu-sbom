@@ -84,6 +84,7 @@ You shouldn't need any of these. They're listed so you know they exist:
 | `--no-vulns` | Skip vulnerability checking |
 | `--offline` | Use the cached vulnerability database without checking for updates |
 | `--esm` | Count Ubuntu Pro fixes even if this machine doesn't have them enabled |
+| `--release 24.04` | For artifacts: the Ubuntu release they target, when it can't be worked out (see [debs](#in-ci)) |
 | `--include-home` | Also scan `/home` and `/root` |
 | `--exclude GLOB` | Skip more paths during system scans |
 | `--fail-on SEVERITY`, `--only-fixed`, `--license-policy FILE`, `--sarif FILE` | Gating, mainly for CI ([below](#in-ci)) |
@@ -137,8 +138,26 @@ Chiselled rocks have no dpkg database. When the rock includes chisel's
 manifest (`/var/lib/chisel/manifest.wall`), ubuntu-sbom reads that instead, so
 the Ubuntu packages in it are still listed and checked.
 
-If `target` is left empty, the action uses the single `.snap`, `.rock` or
-`.charm` in the workspace, or else scans the workspace directory.
+Debs work too:
+
+```yaml
+      - run: dpkg-buildpackage -b -us -uc && mv ../*.deb .
+      - uses: beriberikix/ubuntu-sbom@v1
+        with:
+          target: my-app_1.0-1_amd64.deb
+```
+
+The deb is unpacked and described as if installed: the package with its
+license from `debian/copyright`, and anything bundled inside it, such as Go
+binaries or Python packages. To check it against the right Ubuntu security
+data, ubuntu-sbom needs to know which release it was built for. It reads that
+from the version when the version says (`1.0-1~24.04.1`, `0ubuntu0.22.04.1`,
+`~noble1`). Otherwise, in CI it assumes the release of the machine running
+the build, and says so in the report. Set `release` when neither is right,
+for example when building in a container for another release.
+
+If `target` is left empty, the action uses the single `.snap`, `.rock`,
+`.charm` or `.deb` in the workspace, or else scans the workspace directory.
 
 ### Action inputs and outputs
 
@@ -148,6 +167,7 @@ If `target` is left empty, the action uses the single `.snap`, `.rock` or
 | `fail-on` | *(never)* | `negligible`, `low`, `medium`, `high` or `critical` |
 | `only-fixed` | `false` | With `fail-on`, only count vulnerabilities that have a fix |
 | `license-policy` | | License policy file; violations fail the step |
+| `release` | auto | Ubuntu release the artifact targets (`24.04`, `noble`), when it can't be worked out |
 | `formats` | `spdx,cyclonedx` | Also `syft` |
 | `sarif` | `false` | Also write SARIF for code scanning |
 | `output-dir` | `ubuntu-sbom` | |

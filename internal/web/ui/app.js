@@ -86,6 +86,8 @@ function renderOverview() {
     add("Detected because", (h.signals || []).join("; "));
   } else {
     add("Kind", s.kind); add("Name", s.name); add("Version", s.version); add("Base", s.base); add("Architectures", (s.architectures || []).join(", "));
+    const from = { option: "set with --release", version: "from its version", base: "from its base", contents: "from its contents", "build-environment": "assumed from the build machine" };
+    add("Ubuntu release", s.release ? `${s.release} (${from[s.releaseFrom] || s.releaseFrom})` : "unknown");
     for (const [k, d] of Object.entries(s.digests || {})) facts.push([k, `<code>${esc(d)}</code>`]);
   }
   const p = R.provenance;

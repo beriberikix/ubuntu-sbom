@@ -10,7 +10,7 @@ inputs:
     description: >
       What to describe: a .snap, .rock, .charm or .deb file, or a directory.
       Pass the output of canonical/action-build or a craft-actions pack step.
-      When empty, the single .snap/.rock/.charm in the workspace is used,
+      When empty, the single .snap/.rock/.charm/.deb in the workspace is used,
       otherwise the workspace directory itself.
     required: false
     default: ""
@@ -24,6 +24,13 @@ inputs:
     default: "false"
   license-policy:
     description: Path to a license allow-list policy file. Packages that violate it fail the step.
+    required: false
+    default: ""
+  release:
+    description: >
+      Ubuntu release the artifact targets (e.g. 24.04 or noble), used to pick
+      the right security data. Leave empty to work it out: from a deb's
+      version, a snap's base, or else the release of this runner.
     required: false
     default: ""
   formats:
@@ -104,6 +111,7 @@ runs:
         FAIL_ON: ${{ inputs.fail-on }}
         ONLY_FIXED: ${{ inputs.only-fixed }}
         LICENSE_POLICY: ${{ inputs.license-policy }}
+        RELEASE: ${{ inputs.release }}
         FORMATS: ${{ inputs.formats }}
         SARIF: ${{ inputs.sarif }}
         OUTPUT_DIR: ${{ inputs.output-dir }}
@@ -112,7 +120,7 @@ runs:
         set -euo pipefail
         if [ -z "$TARGET" ]; then
           shopt -s nullglob
-          found=( *.snap *.rock *.charm )
+          found=( *.snap *.rock *.charm *.deb )
           if [ "${#found[@]}" -eq 1 ]; then TARGET="${found[0]}"; else TARGET="."; fi
           echo "Scanning $TARGET"
         fi
@@ -126,6 +134,7 @@ runs:
         [ -n "$FAIL_ON" ] && args+=( --fail-on "$FAIL_ON" )
         [ "$ONLY_FIXED" = "true" ] && args+=( --only-fixed )
         [ -n "$LICENSE_POLICY" ] && args+=( --license-policy "$LICENSE_POLICY" )
+        [ -n "$RELEASE" ] && args+=( --release "$RELEASE" )
         [ "$SARIF" = "true" ] && args+=( --sarif "$OUTPUT_DIR.sarif" )
         status=0
         ubuntu-sbom "${args[@]}" || status=$?

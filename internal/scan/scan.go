@@ -41,6 +41,12 @@ type Options struct {
 	IncludeHome bool           // scan /home and /root on systems (off: privacy and speed)
 	SkipSnaps   bool           // do not descend into installed snaps
 	Exclude     []string       // extra exclusions, as host-absolute globs
+	// Release is the Ubuntu release an artifact targets, when given
+	// (--release). It applies to artifacts only; a system knows its own.
+	Release string
+	// BuildRelease is the Ubuntu release of the CI machine running the
+	// scan: the last resort for a deb whose version names no release.
+	BuildRelease string
 }
 
 // Result is an SBOM plus what ubuntu-sbom learned while making it.
@@ -82,7 +88,9 @@ func Run(ctx context.Context, t *target.Target, opts Options) (*Result, error) {
 		res, err = runSystem(ctx, t, opts)
 	case target.SnapKind:
 		res, err = runSnapArtifact(ctx, t)
-	case target.Rock, target.Deb, target.Image:
+	case target.Deb:
+		res, err = runDeb(ctx, t, opts)
+	case target.Rock, target.Image:
 		res, err = runSource(ctx, t)
 	default:
 		res, err = runDirectory(ctx, t, t.Path, artifactConfig(true))
@@ -90,9 +98,51 @@ func Run(ctx context.Context, t *target.Target, opts Options) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
+	if t.Subject.Kind != target.System && t.Subject.Kind != target.Deb && opts.Release != "" && res.DefaultRelease() == "" {
+		res.setRelease(opts.Release, "option")
+	}
+	if res.Subject.Release == "" && t.Subject.Kind != target.System {
+		if r := res.DefaultRelease(); r != "" {
+			res.Subject.Release = r
+			res.Subject.ReleaseFrom = map[bool]string{true: "base", false: "contents"}[res.Subject.Base != ""]
+		}
+	}
 	fixDebPURLs(res)
 	licenses.NormalizeSBOM(res.SBOM)
 	return res, nil
+}
+
+// runDeb scans an unpacked .deb (see target.prepareDeb): the package itself
+// from the dpkg database written for it, and anything bundled inside.
+func runDeb(ctx context.Context, t *target.Target, opts Options) (*Result, error) {
+	s, err := scanDir(ctx, t.Path, noise, source.Alias{Name: t.Subject.Name, Version: t.Subject.Version}, artifactConfig(false))
+	if err != nil {
+		return nil, err
+	}
+	res := &Result{SBOM: s, Subject: t.Subject, Release: map[artifact.ID]string{}, Snaps: map[artifact.ID]platform.Snap{}}
+	switch rel := platform.ReleaseFromVersion(t.Subject.Version); {
+	case opts.Release != "":
+		res.setRelease(opts.Release, "option")
+	case rel != "":
+		res.setRelease(rel, "version")
+	case opts.BuildRelease != "":
+		res.setRelease(opts.BuildRelease, "build-environment")
+		res.Notes = append(res.Notes, fmt.Sprintf("assumed the package targets Ubuntu %s, the release of the build machine; pass --release if it does not", opts.BuildRelease))
+	default:
+		res.fillReleases()
+		res.Notes = append(res.Notes, "could not tell which Ubuntu release this package is for, so Ubuntu security data was not used; pass --release (e.g. --release 24.04)")
+	}
+	return res, nil
+}
+
+// setRelease records the Ubuntu release an artifact targets and attributes
+// its packages to it.
+func (r *Result) setRelease(release, from string) {
+	r.Subject.Release, r.Subject.ReleaseFrom = release, from
+	if d := r.SBOM.Artifacts.LinuxDistribution; d == nil || d.ID != "ubuntu" {
+		r.SBOM.Artifacts.LinuxDistribution = &linux.Release{ID: "ubuntu", VersionID: release, Name: "Ubuntu", PrettyName: "Ubuntu " + release}
+	}
+	r.fillReleases()
 }
 
 // ---- configuration --------------------------------------------------------
@@ -300,11 +350,7 @@ func runSnapArtifact(ctx context.Context, t *target.Target) (*Result, error) {
 }
 
 func runSource(ctx context.Context, t *target.Target) (*Result, error) {
-	cfg := syft.DefaultGetSourceConfig()
-	if t.Subject.Kind == target.Deb {
-		cfg = cfg.WithSources("file")
-	}
-	src, err := syft.GetSource(ctx, t.SourceInput, cfg)
+	src, err := syft.GetSource(ctx, t.SourceInput, syft.DefaultGetSourceConfig())
 	if err != nil {
 		return nil, err
 	}
@@ -418,6 +464,9 @@ func relocate(set file.LocationSet, prefix string) file.LocationSet {
 
 // withDistro records the Ubuntu release on a deb purl (distro=ubuntu-22.04)
 // so that the information survives in SPDX and CycloneDX output.
+// withDistro adds the Ubuntu release to a deb purl, and the "ubuntu"
+// namespace when it is missing (syft leaves it out when it does not know
+// the distribution, as for a lone .deb).
 func withDistro(purl, release string) string {
 	if purl == "" || release == "" {
 		return purl
@@ -426,10 +475,20 @@ func withDistro(purl, release string) string {
 	if err != nil {
 		return purl
 	}
-	for _, q := range p.Qualifiers {
-		if q.Key == "distro" {
-			return purl
+	if p.Type == packageurl.TypeDebian && p.Namespace == "" {
+		p.Namespace = "ubuntu"
+	}
+	for i, q := range p.Qualifiers {
+		if q.Key != "distro" {
+			continue
 		}
+		if strings.Contains(q.Value, "-") {
+			return p.ToString() // already names a release
+		}
+		// "distro=ubuntu" (from the packaging note in ELF files) names no
+		// release; replace it.
+		p.Qualifiers = append(p.Qualifiers[:i], p.Qualifiers[i+1:]...)
+		break
 	}
 	p.Qualifiers = append(p.Qualifiers, packageurl.Qualifier{Key: "distro", Value: "ubuntu-" + release})
 	sort.Slice(p.Qualifiers, func(i, j int) bool { return p.Qualifiers[i].Key < p.Qualifiers[j].Key })

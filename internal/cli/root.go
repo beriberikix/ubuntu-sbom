@@ -16,6 +16,7 @@ import (
 	"github.com/anchore/syft/syft"
 	"github.com/spf13/cobra"
 
+	"github.com/beriberikix/ubuntu-sbom/internal/platform"
 	"github.com/beriberikix/ubuntu-sbom/internal/version"
 	"github.com/beriberikix/ubuntu-sbom/internal/vuln"
 )
@@ -126,6 +127,13 @@ oci-archive:.`,
 			if len(args) == 1 {
 				o.Input = args[0]
 			}
+			if o.Release != "" {
+				r, ok := platform.ParseRelease(o.Release)
+				if !ok {
+					return fmt.Errorf("--release %q: expected an Ubuntu release such as 24.04 or noble", o.Release)
+				}
+				o.Release = r
+			}
 			if failOn != "" && vuln.SeverityRank(failOn) == 0 {
 				return fmt.Errorf("--fail-on must be one of %s", strings.Join(vuln.Severities, ", "))
 			}
@@ -167,6 +175,7 @@ oci-archive:.`,
 	f.BoolVar(&o.SkipSnaps, "skip-snaps", false, "system scans: do not look inside installed snaps")
 	_ = f.MarkHidden("skip-snaps")
 	f.StringSliceVar(&o.Exclude, "exclude", nil, "system scans: extra paths to skip (globs, e.g. /opt/vendor/**)")
+	f.StringVar(&o.Release, "release", "", "artifacts: the Ubuntu release they target (e.g. 24.04 or noble), when it can't be worked out")
 	return cmd
 }
 

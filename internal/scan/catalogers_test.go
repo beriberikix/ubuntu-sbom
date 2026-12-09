@@ -70,6 +70,14 @@ func TestWithDistro(t *testing.T) {
 	if got := withDistro("", "22.04"); got != "" {
 		t.Error(got)
 	}
+	// A qualifier without a release (from ELF packaging notes) is replaced.
+	if got := withDistro("pkg:deb/ubuntu/aalib@1.4p5-51.1build1?distro=ubuntu", "26.04"); got != "pkg:deb/ubuntu/aalib@1.4p5-51.1build1?distro=ubuntu-26.04" {
+		t.Error(got)
+	}
+	// A lone .deb has no namespace until the release is known.
+	if got := withDistro("pkg:deb/ladybird@1-1?arch=amd64", "26.04"); got != "pkg:deb/ubuntu/ladybird@1-1?arch=amd64&distro=ubuntu-26.04" {
+		t.Error(got)
+	}
 }
 
 func TestDropShadowedHeuristics(t *testing.T) {
